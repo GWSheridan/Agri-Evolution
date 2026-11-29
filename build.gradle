@@ -42,6 +42,10 @@ tasks.register('verifyDistributions') {
                 if (platforms.any { other, path -> other != loader && names.contains(path) }) {
                     throw new GradleException("Mixed loader metadata in ${jar.name}")
                 }
+                if (names.contains('kubejs.plugins.txt') != (loader == 'neoforge')
+                        || names.any { it.startsWith('dev/latvian/') }) {
+                    throw new GradleException("Incorrect KubeJS packaging in ${jar.name}")
+                }
                 if (entries.any { entry ->
                     def name = entry.name
                     !entry.directory && (platforms.keySet().any { other ->

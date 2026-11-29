@@ -1,0 +1,1 @@
+com.agrievolution.neoforge.kubejs.AgriKubeJsPlugin

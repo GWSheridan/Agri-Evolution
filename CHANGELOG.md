@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.2
+
+- Added optional KubeJS support on NeoForge for custom farming tools, basin upgrade ingredients, abilities and surface actions.
+- Added example startup scripts and crafting recipes. The Java Developer API remains available on all three loaders.
+
 ## 1.6.1
 
 - Added a Java API for add-on farming tools, basin upgrade ingredients, use and harvest abilities, and tool actions on blocks.

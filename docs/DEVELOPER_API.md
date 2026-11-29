@@ -58,4 +58,4 @@ AgriEvolutionApi.registerBasinUpgrade(ResourceLocation.parse("fieldwork:copper_b
 
 This adds two Copper Bindings as an alternative to the usual copper block. Resource Workshop processing can be extended through data-pack recipes of type `agri_evolution:resource_workshop`. See the recipes under `data/agri_evolution/recipe/resource_workshop` in the Agri Evolution JAR for the ingredient, count, output, tier and time fields.
 
-A future scripting bridge can call these same registration methods during startup. For now, use the Java entry point in a mod initializer.
+For scripting on NeoForge, see the [KubeJS bridge and example scripts](KUBEJS.md). The bridge uses these same registration methods.
