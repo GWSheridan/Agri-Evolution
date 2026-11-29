@@ -4,6 +4,7 @@
 
 - Added optional KubeJS support on NeoForge for custom farming tools, basin upgrade ingredients, abilities and surface actions.
 - Added example startup scripts and crafting recipes. The Java Developer API remains available on all three loaders.
+- Corrected the crafting category on 44 meals so they load without recipe warnings in KubeJS.
 
 ## 1.6.1
 
