@@ -726,6 +726,7 @@
   "item.agri_evolution.workshop_refinement_upgrade": "Workshop Mk II Upgrade",
   "item.agri_evolution.workshop_mastery_upgrade": "Workshop Mk III Upgrade",
   "message.agri_evolution.resource_workshop.upgrade_order": "Install the next Workshop upgrade in order.",
+  "message.agri_evolution.api.upgrade_count": "Hold %s of this item to upgrade the basin.",
   "screen.agri_evolution.resource_workshop.title": "Resource Workshop Mk %s",
   "screen.agri_evolution.resource_workshop.tier": "Mk %s",
   "screen.agri_evolution.resource_workshop.material": "Material",

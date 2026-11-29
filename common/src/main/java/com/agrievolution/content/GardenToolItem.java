@@ -1,5 +1,6 @@
 package com.agrievolution.content;
 
+import com.agrievolution.api.AgriEvolutionApi.SurfaceAction;
 import com.agrievolution.platform.Game;
 
 import java.util.List;
@@ -132,6 +133,8 @@ public class GardenToolItem extends Item {
                 finishUse(context, clicked.above(), false, beforeTool, crouching);
                 return InteractionResult.sidedSuccess(level.isClientSide);
             }
+            var surface = DeveloperHooks.useSurface(SurfaceAction.TILL, context);
+            if (surface != InteractionResult.PASS) return surface;
         }
         if (plantingInput && !crouching && !Game.hooks().capturingPlacement(level) && above.isAir()) {
             if (!level.mayInteract(player, clicked.above())
@@ -181,7 +184,7 @@ public class GardenToolItem extends Item {
             boolean weeds = CropWeeds.hasWeeds(level, plantPos);
             boolean feed = plant != null && plant.soilNutrition() < 100;
             boolean hydrate = farmland.getBlock() instanceof FarmBlock && farmland.getValue(FarmBlock.MOISTURE) < 7;
-            if (!weeds && !feed && !hydrate) return InteractionResult.PASS;
+            if (!weeds && !feed && !hydrate) return DeveloperHooks.useSurface(SurfaceAction.RAKE, context);
             if (!level.isClientSide) {
                 if (hydrate) {
                     var beforePlant = plant == null ? null : CropSupportItem.snapshot(level, plant);

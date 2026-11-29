@@ -146,6 +146,7 @@ public final class AgriCropBlock extends CropBlock implements EntityBlock {
     @Override
     public void playerDestroy(Level level, Player player, BlockPos pos, BlockState state,
                               BlockEntity blockEntity, ItemStack tool) {
+        var held = player.getMainHandItem();
         CropGenome genome = blockEntity instanceof AECropBlockEntity plant
                 ? plant.genome() : CropGenome.wild();
         RareTrait rare = blockEntity instanceof AECropBlockEntity plant
@@ -447,5 +448,6 @@ public final class AgriCropBlock extends CropBlock implements EntityBlock {
             case RICE -> AEItems.RICE.get();
             }, amount));
         }
+        DeveloperHooks.harvested(player, pos, state, tool, held);
     }
 }

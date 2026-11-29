@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.1
+
+- Added a Java API for add-on farming tools, basin upgrade ingredients, use and harvest abilities, and tool actions on blocks.
+- Documented how to register extensions on NeoForge, Forge and Fabric.
+
 ## 1.6.0
 
 - Added the Resource Workshop, a three-tier machine for turning resource harvests into farm components.

@@ -1,5 +1,6 @@
 package com.agrievolution.content;
 
+import com.agrievolution.api.AgriEvolutionApi.SurfaceAction;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -281,7 +282,7 @@ public final class SpannerItem extends Item {
             }
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
-        if(!state.is(Blocks.COPPER_BLOCK))return InteractionResult.PASS;
+        if(!state.is(Blocks.COPPER_BLOCK))return DeveloperHooks.useSurface(SurfaceAction.ADJUST, context);
         if (!level.isClientSide) {
             var result = ReservoirStructure.tryForm(level, pos,
                     part -> sameTool(player, level, context.getHand(), tool, beforeTool)

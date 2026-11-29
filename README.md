@@ -72,6 +72,8 @@ Hoppers feed material from above and binder from the side. Take output from belo
 
 ## Build from source
 
+Add-on developers can register tools, basin upgrade ingredients, abilities and tool actions through the [Developer API](docs/DEVELOPER_API.md).
+
 Use Java 25 to run the Gradle wrapper and install a Java 21 JDK for compilation and Minecraft. Gradle writes each JAR to its loader’s `build/libs` directory.
 
 ```powershell

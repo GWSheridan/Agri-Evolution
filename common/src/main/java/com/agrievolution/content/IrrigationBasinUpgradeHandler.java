@@ -19,7 +19,10 @@ public final class IrrigationBasinUpgradeHandler {
         if (!world.hasChunkAt(pos)) return InteractionResult.PASS;
         if (!(world.getBlockState(pos).getBlock() instanceof IrrigationBasinBlock)) return InteractionResult.PASS;
         ItemStack held = player.getItemInHand(hand);
-        if (!held.is(Items.COPPER_BLOCK) && !held.is(Items.AMETHYST_BLOCK)) return InteractionResult.PASS;
+        var addon = DeveloperHooks.basinUpgrade(held);
+        int tier = held.is(Items.COPPER_BLOCK) ? 2 : held.is(Items.AMETHYST_BLOCK) ? 3 : addon == null ? 0 : addon.tier();
+        if (tier == 0) return InteractionResult.PASS;
+        int count = addon == null ? 1 : addon.count();
 
         // Consume the interaction on both sides. Otherwise vanilla tries to place the block.
         var handled = InteractionResult.sidedSuccess(world.isClientSide);
@@ -33,16 +36,18 @@ public final class IrrigationBasinUpgradeHandler {
                 || !player.isShiftKeyDown() || basin.getLevel() != world || !WorkstationAccess.isCurrent(basin)
                 || world.getBlockState(pos) != state) return handled;
         int current = basin.upgradeTier();
-        boolean correct = (current == 0 && held.is(Items.COPPER_BLOCK))
-                || (current == 1 && held.is(Items.AMETHYST_BLOCK));
-        if (!correct) {
+        if (tier != current + 2) {
             player.displayClientMessage(Component.literal(current >= 2 ? "Basin already Mk III."
                     : "Basin Mk " + (current + 1) + " requires "
                     + (current == 0 ? "a Copper Block" : "an Amethyst Block") + " next."), true);
             return handled;
         }
+        if (held.getCount() < count) {
+            player.displayClientMessage(Component.translatable("message.agri_evolution.api.upgrade_count", count), true);
+            return handled;
+        }
         if (!basin.upgradeTo(current + 1)) return handled;
-        if (!player.getAbilities().instabuild) held.shrink(1);
+        if (!player.getAbilities().instabuild) held.shrink(count);
         player.displayClientMessage(Component.literal("Irrigation Basin upgraded to Mk "
                 + (current + 2) + "! Watering radius: " + basin.wateringRadius()
                 + " blocks."), true);
