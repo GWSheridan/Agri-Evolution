@@ -11,6 +11,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 /** World-owned plans. Items never carry farm ownership or inventory contents. */
 public final class FarmLedgerData extends SavedData {
     public static final int MAX_FIELDS = 16, MAX_SIDE = 32, MAX_INVITES = 8, MAX_LINKS = 8;
+    public static final int MAX_TARGETS = 8, MAX_TARGET_AMOUNT = 4096;
     public static final UUID NONE = new UUID(0, 0);
     private static final Factory<FarmLedgerData> FACTORY = new Factory<>(FarmLedgerData::new, FarmLedgerData::load, null);
     final Map<UUID, Field> fields = new LinkedHashMap<>();
@@ -40,6 +41,7 @@ public final class FarmLedgerData extends SavedData {
         public final List<BlockPos> machines = new ArrayList<>();
         public final List<String> machineTypes = new ArrayList<>();
         public final List<String> machineStatus = new ArrayList<>();
+        public final Map<ResourceLocation, Integer> targets = new LinkedHashMap<>();
         public final String[] actual;
         public final int[] flags;
         public final long[] observed;
@@ -67,6 +69,14 @@ public final class FarmLedgerData extends SavedData {
             t.put("Invited", guests); t.putLongArray("Machines", machines.stream().mapToLong(BlockPos::asLong).toArray());
             var types=new ListTag();machineTypes.forEach(s->types.add(StringTag.valueOf(s)));t.put("MachineTypes",types);
             var statuses = new ListTag(); machineStatus.forEach(s -> statuses.add(StringTag.valueOf(s))); t.put("MachineStatus", statuses);
+            var production = new ListTag();
+            targets.forEach((item, amount) -> {
+                var target = new CompoundTag();
+                target.putString("Item", item.toString());
+                target.putInt("Amount", amount);
+                production.add(target);
+            });
+            t.put("Targets", production);
             t.put("Actual", strings(actual)); t.putIntArray("Flags", flags); t.putLongArray("Observed", observed); t.putLong("SurveyedAt", surveyedAt); return t;
         }
     }
@@ -112,6 +122,18 @@ public final class FarmLedgerData extends SavedData {
     }
     void changed(Field f) { f.revision++; setDirty(); }
 
+    public boolean setTarget(Field field, UUID actor, int revision, ResourceLocation item, int amount) {
+        if (!current(field, actor, revision, false) || item == null || !validSeedId(item.toString())
+                || amount < 0 || amount > MAX_TARGET_AMOUNT) return false;
+        if (amount == 0) {
+            if (field.targets.remove(item) != null) changed(field);
+            return true;
+        }
+        if (field.targets.size() >= MAX_TARGETS && !field.targets.containsKey(item)) return false;
+        if (!Objects.equals(field.targets.put(item, amount), amount)) changed(field);
+        return true;
+    }
+
     /** Palette encoding keeps a 32x32 layout compact even with long registry names. */
     public static CompoundTag strings(String[] values) {
         var palette = new LinkedHashMap<String, Integer>(); var names = new ListTag(); int[] indices = new int[values.length];
@@ -148,6 +170,14 @@ public final class FarmLedgerData extends SavedData {
         var machines = t.getLongArray("Machines"); for (int i = 0; i < Math.min(MAX_LINKS, machines.length); i++) f.machines.add(BlockPos.of(machines[i]));
         var types=t.getList("MachineTypes",Tag.TAG_STRING);for(int i=0;i<f.machines.size();i++)f.machineTypes.add(i<types.size()&&validSeedId(types.getString(i))?types.getString(i):"");
         var statuses = t.getList("MachineStatus", Tag.TAG_STRING); for (int i = 0; i < Math.min(MAX_LINKS, statuses.size()); i++) f.machineStatus.add(statuses.getString(i).substring(0, Math.min(256, statuses.getString(i).length())));
+        var production = t.getList("Targets", Tag.TAG_COMPOUND);
+        for (int i = 0; i < Math.min(MAX_TARGETS, production.size()); i++) {
+            var target = production.getCompound(i);
+            String id = target.getString("Item");
+            var item = !id.isEmpty() && validSeedId(id) ? ResourceLocation.tryParse(id) : null;
+            int amount = target.getInt("Amount");
+            if (item != null && amount > 0 && amount <= MAX_TARGET_AMOUNT) f.targets.putIfAbsent(item, amount);
+        }
         var actual = readStrings(t.getCompound("Actual"), f.size()); if (actual != null) System.arraycopy(actual, 0, f.actual, 0, f.size());
         var flags = t.getIntArray("Flags"); if (flags.length == f.size()) System.arraycopy(flags, 0, f.flags, 0, f.size());
         var times = t.getLongArray("Observed"); if (times.length == f.size()) System.arraycopy(times, 0, f.observed, 0, f.size());

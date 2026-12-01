@@ -52,7 +52,15 @@ public final class CookingFoods {
         dish("melon_berry_sundae",9,0.35f,true,new String[]{"minecraft:bowl","agri_evolution:cantaloupe","agri_evolution:strawberry","minecraft:milk_bucket","minecraft:sugar"}),
         dish("beef_garden_pie",14,0.8f,false,new String[]{"minecraft:cooked_beef","minecraft:wheat","agri_evolution:peas","minecraft:carrot","agri_evolution:onion"}),
         dish("garlic_cod_dinner",13,0.8f,false,new String[]{"minecraft:cooked_cod","minecraft:baked_potato","agri_evolution:asparagus","agri_evolution:garlic"}),
-        dish("chicken_sesame_rice",14,0.8f,true,new String[]{"minecraft:bowl","minecraft:cooked_chicken","agri_evolution:sesame","agri_evolution:rice","agri_evolution:pak_choi","agri_evolution:spring_onion"})
+        dish("chicken_sesame_rice",14,0.8f,true,new String[]{"minecraft:bowl","minecraft:cooked_chicken","agri_evolution:sesame","agri_evolution:rice","agri_evolution:pak_choi","agri_evolution:spring_onion"}),
+        dish("rosemary_chicken_tray",14,0.8f,false,new String[]{"minecraft:cooked_chicken","minecraft:baked_potato","agri_evolution:broccoli","agri_evolution:rosemary"}),
+        dish("pepper_beef_rice",13,0.8f,true,new String[]{"minecraft:bowl","minecraft:cooked_beef","agri_evolution:rice","agri_evolution:pepper","agri_evolution:garlic"}),
+        dish("mint_pea_soup",10,0.65f,true,new String[]{"minecraft:bowl","agri_evolution:peas","agri_evolution:mint","agri_evolution:onion"}),
+        dish("cranberry_pork_roast",14,0.8f,false,new String[]{"minecraft:cooked_porkchop","agri_evolution:cranberry","agri_evolution:sweet_potato","agri_evolution:thyme"}),
+        dish("supper_stew",12,0.65f,true,new String[]{"minecraft:beetroot_soup","agri_evolution:cabbage","agri_evolution:sweet_potato","agri_evolution:thyme"}),
+        dish("foragers_pot",9,0.5f,true,new String[]{"minecraft:bowl","minecraft:pufferfish","minecraft:carrot","agri_evolution:ginger","agri_evolution:beans"}),
+        dish("golden_fruit_compote",12,0.8f,true,new String[]{"minecraft:bowl","minecraft:golden_carrot","agri_evolution:cranberry","minecraft:honey_bottle"}),
+        dish("harvest_trifle",10,0.45f,false,new String[]{"minecraft:cookie","agri_evolution:blackberry","minecraft:milk_bucket","agri_evolution:raspberry"})
     );
     private static Dish dish(String id,int nutrition,float saturation,boolean bowl,String[] ingredients) {
         var food=new FoodProperties.Builder().nutrition(nutrition).saturationModifier(saturation);

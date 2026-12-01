@@ -29,6 +29,12 @@ public final class FarmLedgerService {
         boolean marking, preview;
         long until, requestTick = -1;
         int layout, page, requests;
+        boolean production;
+        ResourceLocation productionItem;
+        UUID productionField;
+        ResourceLocation surveyedItem;
+        long nextProductionTick;
+        CompoundTag productionSnapshot = new CompoundTag();
     }
     private static Session session(ServerPlayer p) { return FarmLedgerData.get(p.serverLevel()).sessions.computeIfAbsent(p.getUUID(), id -> new Session()); }
     public static boolean holding(Player p) { return p.isAlive() && !p.isSpectator() && (p.getMainHandItem().getItem() instanceof FarmLedgerItem || p.getOffhandItem().getItem() instanceof FarmLedgerItem); }
@@ -59,6 +65,10 @@ public final class FarmLedgerService {
             s.selected = f.id; s.layout = Math.clamp(input.getInt("Layout"), 0, 3);
             s.dimension = dimension(p);
             if (menu && input.contains("Preview")) s.preview = input.getBoolean("Preview");
+            if (menu && input.contains("Production")) {
+                s.production = input.getBoolean("Production");
+                s.productionItem = itemId(input.getString("Focus"));
+            }
             if (request.action().equals("select") || request.action().equals("watch")) s.until = now + 60;
             else if (request.action().equals("stop")) s.until = 0;
             else if (!data.current(f, p.getUUID(), request.revision(), false)) message = "Field changed or access was revoked. Your draft is kept; reload before saving.";
@@ -92,6 +102,19 @@ public final class FarmLedgerService {
                     else if (!data.invite(f, p.getUUID(), request.revision(), guest, input.getBoolean("Edit"))) message = "Cannot invite this player (eight invitations maximum).";
                 }
                 case "unlink" -> { int index = input.getInt("Index"); if (index >= 0 && index < f.machines.size()) { f.machines.remove(index); if(index<f.machineTypes.size())f.machineTypes.remove(index);f.machineStatus.clear(); data.changed(f); } }
+                case "target" -> {
+                    var item = itemId(input.getString("Item"));
+                    int amount = input.getInt("Amount");
+                    boolean known = item != null && BuiltInRegistries.ITEM.containsKey(item)
+                            && BuiltInRegistries.ITEM.get(item) != Items.AIR;
+                    if (!input.contains("Amount", Tag.TAG_INT) || (amount > 0 && !known)
+                            || !data.setTarget(f, p.getUUID(), request.revision(), item, amount)) {
+                        message = "Choose a registered item and a target of 1–4096. Eight targets maximum.";
+                    } else {
+                        message = amount == 0 ? "Target removed." : "Production target saved.";
+                        s.productionItem = amount == 0 ? null : item;
+                    }
+                }
                 default -> message = "Unknown ledger action.";
             }
         }
@@ -109,9 +132,27 @@ public final class FarmLedgerService {
         if (selected != null && selected.canView(p.getUUID())) {
             out.put("Selected", selected.save()); out.putBoolean("Nearby", nearby(p, selected));
             out.putBoolean("Watching", s.until > p.serverLevel().getGameTime());
+            if (s.production && p.containerMenu instanceof FarmLedgerMenu && p.containerMenu.stillValid(p) && nearby(p, selected)) {
+                var focus = selected.targets.containsKey(s.productionItem) ? s.productionItem
+                        : selected.targets.keySet().stream().findFirst().orElse(null);
+                long now = p.serverLevel().getGameTime();
+                if (now >= s.nextProductionTick) {
+                    s.productionSnapshot = FarmProduction.survey(p, selected, focus);
+                    s.productionField = selected.id;
+                    s.surveyedItem = focus;
+                    s.nextProductionTick = now + 20;
+                }
+                if (selected.id.equals(s.productionField) && Objects.equals(focus, s.surveyedItem)) {
+                    out.put("Production", s.productionSnapshot);
+                }
+            }
         } else { s.selected = FarmLedgerData.NONE; s.until = 0; }
         var counts = new CompoundTag(); carriedSeeds(p).forEach(counts::putInt); out.put("Carried", counts);
         Network.sendToPlayer(p, new FarmLedgerPayload.Response(out));
+    }
+
+    private static ResourceLocation itemId(String value) {
+        return !value.isEmpty() && FarmLedgerData.validSeedId(value) ? ResourceLocation.tryParse(value) : null;
     }
 
     public static Map<String, Integer> carriedSeeds(Player p) {
@@ -162,11 +203,13 @@ public final class FarmLedgerService {
     private static BlockPos machinePosition(ServerLevel level, BlockPos pos, BlockState state) {
         if (state.getBlock() instanceof WaterReservoirBlock) return WaterReservoirBlock.core(pos, state);
         if (state.getBlock() instanceof VerticalGreenhouseBlock) { var c = VerticalGreenhouseBlock.controller(level, pos, state); return c == null ? null : c.getBlockPos(); }
-        return level.getBlockEntity(pos) instanceof BotanicalGreenhouseBlockEntity || level.getBlockEntity(pos) instanceof IrrigationControllerBlockEntity ? pos.immutable() : null;
+        var entity = level.getBlockEntity(pos);
+        return entity instanceof BotanicalGreenhouseBlockEntity || entity instanceof IrrigationControllerBlockEntity
+                || entity instanceof ResourceWorkshopBlockEntity || entity instanceof BatchCookingBlockEntity ? pos.immutable() : null;
     }
     static void cancel(Session s) { s.corner = null; s.marking = false; s.markingStack = null; }
     public static void cancelMarking(ServerPlayer p) { cancel(session(p)); }
-    public static void close(ServerPlayer p) { var s=session(p); if(!s.preview) s.until=0; }
+    public static void close(ServerPlayer p) { var s=session(p); s.production=false; if(!s.preview) s.until=0; }
 
     public static void playerTick(ServerPlayer p) {
         var data = FarmLedgerData.get(p.serverLevel()); var s = data.sessions.get(p.getUUID()); if (s == null) return;
@@ -261,6 +304,8 @@ public final class FarmLedgerService {
                 else if (be instanceof VerticalGreenhouseBlockEntity house) status = "Vertical Greenhouse: " + house.water() + " mB";
                 else if (be instanceof BotanicalGreenhouseBlockEntity house) status = "Botanical Greenhouse: " + house.data.get(0) + " mB, " + (house.data.get(2)==1?"formed":"incomplete");
                 else if (be instanceof IrrigationControllerBlockEntity controller) status = "Controller: " + (controller.enabled()?"enabled":"paused") + ", active zone " + (controller.active()+1) + ", reserve " + controller.reserveWater() + " mB";
+                else if (be instanceof ResourceWorkshopBlockEntity) status = "Resource Workshop";
+                else if (be instanceof BatchCookingBlockEntity) status = "Batch Cooking Station";
                 else status = "Missing machine";
             }
             f.machineStatus.add(pos.toShortString() + " — " + status);

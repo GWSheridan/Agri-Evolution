@@ -5,9 +5,14 @@
     {
       "item": "minecraft:bowl"
     },
-    {
-      "item": "minecraft:cooked_salmon"
-    },
+    [
+      {
+        "item": "minecraft:cooked_salmon"
+      },
+      {
+        "item": "minecraft:salmon"
+      }
+    ],
     {
       "item": "agri_evolution:rice"
     },

@@ -60,7 +60,11 @@ Turn on **Preview**, close the screen and hold the ledger to see planting outlin
 
 **Status** shows seed requirements, carried seeds and growing conditions. Nearby fields update within 64 blocks while the ledger is being viewed or previewed. Other fields retain dated snapshots. Unloaded cells remain unknown, and the ledger never loads chunks to inspect them.
 
-Select a field, then use the ledger on a Botanical Greenhouse, Vertical Greenhouse, Irrigation Controller or Water Reservoir to link it. Each field supports eight machine links. The **Sharing** tab accepts an online player name or UUID and offers viewing or layout-editing access. Only the owner can rename or delete the field and manage invitations. Conflicting layout edits keep your draft until you reload it.
+Select a field, then use the ledger on a Botanical Greenhouse, Vertical Greenhouse, Resource Workshop, Batch Cooking Station, Irrigation Controller or Water Reservoir to link it. Each field supports eight machine links. The **Sharing** tab accepts an online player name or UUID and offers viewing or editing access. Only the owner can rename or delete the field and manage invitations. Conflicting layout edits keep your draft until you reload it.
+
+In **Production**, save up to eight stock targets per field. Enter an item ID or hold a sample in your offhand, then set the amount. The ledger counts finished stock in nearby linked greenhouses, workshops and kitchens. Select a target and open **Ingredient requests** to see what a workshop needs. Kitchens show the next queued meal, or the selected target meal while the queue is empty. Use any listed ingredient alternative and move it to the machine by hand or with hoppers. [Farm Production guide](https://github.com/GWSheridan/Agri-Evolution/wiki/Farm-Production)
+
+Every vanilla food can go into a meal, including raw meats, stews, cake and golden foods. Use a crafting table or queue the dish at a Batch Cooking Station. Meals have their own food values and effects, even when you use a special ingredient such as an enchanted golden apple.
 
 ## Resource Workshop
 

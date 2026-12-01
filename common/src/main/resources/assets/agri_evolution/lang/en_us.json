@@ -737,5 +737,13 @@
   "screen.agri_evolution.resource_workshop.status.no_recipe": "Check the selected ingredients",
   "screen.agri_evolution.resource_workshop.status.tier_required": "This recipe needs a higher tier",
   "screen.agri_evolution.resource_workshop.status.processing": "Processing",
-  "screen.agri_evolution.resource_workshop.status.output_full": "Clear the output to continue"
+  "screen.agri_evolution.resource_workshop.status.output_full": "Clear the output to continue",
+  "item.agri_evolution.rosemary_chicken_tray": "Rosemary Chicken Tray",
+  "item.agri_evolution.pepper_beef_rice": "Pepper Beef Rice",
+  "item.agri_evolution.mint_pea_soup": "Mint & Pea Soup",
+  "item.agri_evolution.cranberry_pork_roast": "Cranberry Pork Roast",
+  "item.agri_evolution.supper_stew": "Supper Stew",
+  "item.agri_evolution.foragers_pot": "Forager's Pot",
+  "item.agri_evolution.golden_fruit_compote": "Golden Fruit Compote",
+  "item.agri_evolution.harvest_trifle": "Harvest Trifle"
 }

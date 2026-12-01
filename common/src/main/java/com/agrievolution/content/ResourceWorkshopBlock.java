@@ -75,6 +75,10 @@ public final class ResourceWorkshopBlock extends BaseEntityBlock {
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                                Player player, InteractionHand hand, BlockHitResult hit) {
+        if (stack.getItem() instanceof FarmLedgerItem || hand == InteractionHand.MAIN_HAND && stack.isEmpty()
+                && player.getOffhandItem().getItem() instanceof FarmLedgerItem) {
+            return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+        }
         if (hand == InteractionHand.MAIN_HAND && stack.isEmpty() && upgradeTier(player.getOffhandItem()) != 0) {
             return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
         }

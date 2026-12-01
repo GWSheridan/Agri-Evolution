@@ -17,7 +17,8 @@ import com.agrievolution.platform.Network;
 
 /** Responsive native-size garden controls; plans remain drafts until explicitly saved. */
 public final class FarmLedgerScreen extends AbstractContainerScreen<FarmLedgerMenu> {
-    private static final String[] TABS = {"Fields", "Layouts", "Status", "Sharing"};
+    private static final String[] TABS = {"Fields", "Layouts", "Status", "Sharing", "Production"};
+    private static final int PRODUCTION = 4;
     private static final int INK=0xff342519, GREEN=0xff275841;
     private int tab, x, y, w, h, body, bodyH, slot, gx, gz, cols, rows, seedPage, listPage, statusPage, ticks;
     private int draftRevision;
@@ -30,6 +31,11 @@ public final class FarmLedgerScreen extends AbstractContainerScreen<FarmLedgerMe
     private String builtSearch="";
     private int sourceSlot, machineIndex;
     private EditBox nameBox, searchBox, playerBox;
+    private String targetItem = "", targetAmount = "16";
+    private ResourceLocation focusedTarget;
+    private boolean ingredientView;
+    private int targetPage, stationIndex, requestPage;
+    private final Map<Integer, List<Component>> requestTooltips = new LinkedHashMap<>();
     private List<Item> seedOptions = List.of();
     private String note="";
     private long noteUntil;
@@ -56,14 +62,24 @@ public final class FarmLedgerScreen extends AbstractContainerScreen<FarmLedgerMe
         if(tab==3 && playerBox!=null) playerName=playerBox.getValue();
     }
     private void rebuild() {
-        labels.clear(); labelPositions.clear(); builtSearch=search;
+        labels.clear(); labelPositions.clear(); requestTooltips.clear(); builtSearch=search;
         clearWidgets(); nameBox=null; searchBox=null; playerBox=null;
-        for(int i=0;i<4;i++) {final int page=i; button(TABS[i],x+8+i*(w-16)/4,y+29,(w-16)/4-2,()->{rememberText();tab=page;copying=false;listPage=0;rebuild();},true);}
+        int tabWidth = (w - 16) / TABS.length;
+        for (int i = 0; i < TABS.length; i++) {
+            int page = i;
+            button(TABS[i], x+8+i*tabWidth, y+29, tabWidth-2, () -> {
+                rememberText();
+                boolean productionChanged = (tab == PRODUCTION) != (page == PRODUCTION);
+                tab=page; copying=false; listPage=0;
+                if (productionChanged && field()!=null) send("watch", layoutTag());
+                rebuild();
+            }, true);
+        }
         if(tab==0 || copying) fields(); else if(field()==null) {
             button("Mark field",x+12,body+12,100,()->send("mark",new CompoundTag()),true);
             if(dirty)button("Discard draft",x+12,body+36,110,()->{dirty=false;conflict=false;draft=null;rebuild();},true);
         }
-        else if(tab==1) layouts(); else if(tab==2) status(); else sharing();
+        else if(tab==1) layouts(); else if(tab==2) status(); else if(tab==PRODUCTION) production(); else sharing();
         button(FarmLedgerClient.preview?"Preview: on":"Preview: off",x+8,y+h-42,96,()->{FarmLedgerClient.preview=!FarmLedgerClient.preview;FarmLedgerClient.layout=slot;send(FarmLedgerClient.preview?"watch":"stop",layoutTag());rebuild();},field()!=null);
         button("Done",x+w-62,y+h-42,54,this::onClose,true);
         if(tab==1&&!copying&&field()!=null){nameBox=box(x+110,y+h-41,w-180,32,draftName,s->{draftName=s;dirty=true;confirmDiscard=false;});nameBox.setEditable(editor());}
@@ -146,6 +162,116 @@ public final class FarmLedgerScreen extends AbstractContainerScreen<FarmLedgerMe
     private final List<String> labels=new ArrayList<>();
     private final List<int[]> labelPositions=new ArrayList<>();
     private void label(String s,int lx,int ly){labels.add(s);labelPositions.add(new int[]{lx,ly});}
+
+    private void production() {
+        button("Targets", x+8, body, 64, () -> { ingredientView=false; rebuild(); }, ingredientView);
+        button("Ingredient requests", x+76, body, 110, () -> { ingredientView=true; requestPage=0; rebuild(); }, !ingredientView);
+        var snapshot = FarmLedgerClient.latest.getCompound("Production");
+        if (ingredientView) productionRequests(snapshot);
+        else productionTargets(snapshot);
+    }
+
+    private void productionTargets(CompoundTag snapshot) {
+        var targets = new ArrayList<>(field().targets.entrySet());
+        var stock = snapshot.getCompound("Stock");
+        String summary = !FarmLedgerClient.latest.getBoolean("Nearby") ? "Move within 64 blocks of the field to check stock."
+                : !snapshot.getBoolean("Nearby") ? "Checking linked machines…"
+                : snapshot.getInt("Linked")==0 ? "Use the ledger on a greenhouse, workshop or kitchen to link it."
+                : "Stock from " + snapshot.getInt("Known") + " of " + snapshot.getInt("Linked") + " linked machines";
+        label(summary, x+10, body+24);
+        int rows = Math.max(1, (bodyH-63)/20);
+        int pages = Math.max(1, (targets.size()+rows-1)/rows);
+        targetPage %= pages;
+        if (pages > 1) button("More", x+w-57, body, 49, () -> { targetPage=(targetPage+1)%pages; rebuild(); }, true);
+        for (int i=targetPage*rows; i<Math.min(targets.size(), (targetPage+1)*rows); i++) {
+            var entry = targets.get(i);
+            var id = entry.getKey();
+            int row = body+38+(i-targetPage*rows)*20;
+            int current = stock.getInt(id.toString());
+            String progress = (snapshot.getInt("Known")==0 ? "?" : Integer.toString(current)) + "/" + entry.getValue();
+            String display = progress + "  " + (id.equals(focusedTarget) ? "› " : "") + seedName(id.toString());
+            button(font.plainSubstrByWidth(display, w-69), x+8, row, w-55, () -> {
+                targetItem=id.toString(); targetAmount=Integer.toString(entry.getValue()); focusedTarget=id;
+                stationIndex=0; requestPage=0; send("watch", layoutTag()); rebuild();
+            }, true);
+            button("Clear", x+w-45, row, 37, () -> saveTarget(id.toString(), 0), editor());
+        }
+        if (!editor()) return;
+        int row = body+bodyH-20;
+        var item = box(x+9, row+1, w-150, 128, targetItem, value -> targetItem=value);
+        item.setHint(Component.literal("Item ID (e.g. minecraft:carrot)"));
+        var amount = box(x+w-137, row+1, 38, 4, targetAmount, value -> targetAmount=value);
+        amount.setFilter(value -> value.chars().allMatch(c -> c >= '0' && c <= '9'));
+        button("Offhand", x+w-95, row, 47, () -> {
+            targetItem=BuiltInRegistries.ITEM.getKey(minecraft.player.getOffhandItem().getItem()).toString();
+            rebuild();
+        }, minecraft.player != null && !minecraft.player.getOffhandItem().isEmpty());
+        button("Save", x+w-45, row, 37, () -> {
+            int count = targetAmount.isEmpty() ? 0 : Integer.parseInt(targetAmount);
+            var id = ResourceLocation.tryParse(targetItem.trim());
+            if (id == null || targetItem.isBlank() || count < 1 || count > FarmLedgerData.MAX_TARGET_AMOUNT) {
+                note("Enter an item ID and a target of 1–4096.");
+                return;
+            }
+            focusedTarget=id;
+            saveTarget(id.toString(), count);
+        }, true);
+    }
+
+    private void saveTarget(String item, int amount) {
+        var data = layoutTag();
+        data.putString("Item", item);
+        data.putInt("Amount", amount);
+        send("target", data);
+    }
+
+    private void productionRequests(CompoundTag snapshot) {
+        var stations = snapshot.getList("Stations", Tag.TAG_COMPOUND);
+        if (stations.isEmpty()) {
+            label(!FarmLedgerClient.latest.getBoolean("Nearby") ? "Move within 64 blocks of the field to check requests."
+                    : "Link a nearby Resource Workshop or Batch Cooking Station.", x+10, body+25);
+            return;
+        }
+        stationIndex %= stations.size();
+        var station = stations.getCompound(stationIndex);
+        boolean workshop = station.getString("Machine").equals("workshop");
+        String title = workshop ? "Resource Workshop Mk " + station.getInt("Tier") : "Batch Cooking Station";
+        button((stationIndex+1)+"/"+stations.size()+" >", x+w-57, body, 49,
+                () -> { stationIndex=(stationIndex+1)%stations.size(); requestPage=0; rebuild(); }, stations.size()>1);
+        label(title + " • " + net.minecraft.core.BlockPos.of(station.getLong("Pos")).toShortString(), x+10, body+24);
+        String result = station.getString("Result");
+        String status = station.getString("Status").toLowerCase(Locale.ROOT).replace('_', ' ');
+        if (!result.isEmpty()) label(seedName(result) + " • " + status, x+10, body+36);
+        else label(workshop ? "Select a Workshop product in Targets." : "Queue a dish or select it in Targets.", x+10, body+36);
+        if (workshop && station.getInt("RequiredTier") > station.getInt("Tier")) {
+            label("Requires Workshop Mk " + station.getInt("RequiredTier"), x+10, body+49);
+        } else {
+            var needs = station.getList("Needs", Tag.TAG_COMPOUND);
+            if (needs.isEmpty() && station.contains("Needs")) label("Ingredients ready for the next batch.", x+10, body+49);
+            int rows = Math.max(1, (bodyH-79)/12);
+            int pages = Math.max(1, (needs.size()+rows-1)/rows);
+            requestPage %= pages;
+            for (int i=requestPage*rows; i<Math.min(needs.size(), (requestPage+1)*rows); i++) {
+                var request = needs.getCompound(i);
+                var options = request.getList("Options", Tag.TAG_STRING);
+                if (options.isEmpty()) continue;
+                int y = body+50+(i-requestPage*rows)*12;
+                int available = request.getInt("Stock");
+                String shown = request.getInt("Amount")+" × "+seedName(options.getString(0));
+                if (options.size()>1 || request.getBoolean("More")) shown += " or alternatives";
+                if (available > 0) shown += " • linked stock " + available;
+                label(shown, x+10, y);
+                if (options.size()>1 || request.getBoolean("More")) {
+                    var tooltip = new ArrayList<Component>();
+                    tooltip.add(Component.literal("Any of these ingredients"));
+                    for (int option=0; option<options.size(); option++) tooltip.add(Component.literal(seedName(options.getString(option))));
+                    if (request.getBoolean("More")) tooltip.add(Component.literal("See the recipe for more options."));
+                    requestTooltips.put(y, tooltip);
+                }
+            }
+            if (pages>1) button("More", x+w-57, body+bodyH-20, 49, () -> { requestPage=(requestPage+1)%pages; rebuild(); }, true);
+        }
+    }
     private void sharing() {
         playerBox=box(x+10,body+2,w-126,36,playerName,s->playerName=s);
         playerBox.setHint(Component.literal("Player name / UUID"));
@@ -165,6 +291,9 @@ public final class FarmLedgerScreen extends AbstractContainerScreen<FarmLedgerMe
         rememberText();
         String message=FarmLedgerClient.latest.getString("Message");if(!message.isEmpty())note(message);
         boolean selectionChanged=field()==null||draftId==null||!field().id.equals(draftId);
+        if (selectionChanged) {
+            focusedTarget=null; targetItem=""; targetAmount="16"; targetPage=0; stationIndex=0; requestPage=0;
+        }
         if(field()==null||field().id.equals(pendingField))pendingField=null;
         var f=field();if(f!=null){if(tab!=0||!hasFocusedEditBox())fieldName=f.name;if(!dirty)loadDraft();else if(f.id.equals(draftId)&&f.revision!=draftRevision){
             if(Arrays.equals(f.layouts[slot].seeds,draft)&&f.layouts[slot].name.equals(draftName)){dirty=false;loadDraft();}else conflict=true;
@@ -173,7 +302,12 @@ public final class FarmLedgerScreen extends AbstractContainerScreen<FarmLedgerMe
         if(selectionChanged||!hasFocusedEditBox()) rebuild();
     }
     private boolean hasFocusedEditBox(){return getFocused() instanceof EditBox;}
-    private CompoundTag layoutTag(){var t=new CompoundTag();t.putInt("Layout",slot);t.putBoolean("Preview",FarmLedgerClient.preview);return t;}
+    private CompoundTag layoutTag(){
+        var t=new CompoundTag();t.putInt("Layout",slot);t.putBoolean("Preview",FarmLedgerClient.preview);
+        t.putBoolean("Production",tab==PRODUCTION);
+        if (focusedTarget!=null) t.putString("Focus",focusedTarget.toString());
+        return t;
+    }
     private void send(String action,CompoundTag t){var f=field();sendTo(action,f==null?FarmLedgerData.NONE:f.id,f==null?0:f.revision,t);}
     private void sendTo(String action,UUID id,int revision,CompoundTag t){if(minecraft.getConnection()!=null)Network.sendToServer(new FarmLedgerPayload.Request(menu.containerId,action,id,revision,t));}
     private void note(String value){note=value;noteUntil=System.nanoTime()+6_000_000_000L;}
@@ -202,6 +336,11 @@ public final class FarmLedgerScreen extends AbstractContainerScreen<FarmLedgerMe
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
         super.render(g,mx,my,partial);
         if(tab==1&&!copying&&field()!=null&&draft!=null){int cell=gridCell(mx,my);if(cell>=0)g.renderTooltip(font,Component.literal(seedName(draft[cell])+" — "+FarmLedgerService.cellStatus(field(),slot,cell)),mx,my);}
+        if (tab==PRODUCTION && mx>=x+8 && mx<x+w-8) {
+            requestTooltips.forEach((row, tooltip) -> {
+                if (my>=row && my<row+12) g.renderComponentTooltip(font, tooltip, mx, my);
+            });
+        }
     }
     private int gridCell(double mx,double my){int cx=(int)Math.floor((mx-x-9)/16),rz=(int)Math.floor((my-body-28)/16);return cx>=0&&rz>=0&&cx<cols&&rz<rows?(rz+gz)*field().width+cx+gx:-1;}
     private boolean paint(double mx,double my){if(tab!=1||copying||field()==null||draft==null||!editor())return false;int cell=gridCell(mx,my);if(cell<0)return false;

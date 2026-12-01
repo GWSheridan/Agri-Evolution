@@ -2,9 +2,17 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    {
-      "item": "minecraft:cooked_cod"
-    },
+    [
+      {
+        "item": "minecraft:cooked_cod"
+      },
+      {
+        "item": "minecraft:cod"
+      },
+      {
+        "item": "minecraft:tropical_fish"
+      }
+    ],
     {
       "item": "minecraft:baked_potato"
     },

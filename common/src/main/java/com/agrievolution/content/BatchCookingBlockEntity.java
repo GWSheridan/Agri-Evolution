@@ -183,10 +183,26 @@ public final class BatchCookingBlockEntity extends BaseContainerBlockEntity impl
     }
 
     private int[] matchIngredients(List<Ingredient> ingredients, List<ItemStack> before) {
+        var matches = allocateIngredients(ingredients, before);
+        for (int match : matches) if (match < 0) return null;
+        return matches;
+    }
+
+    List<Ingredient> missingIngredients(ShapelessRecipe recipe) {
+        var ingredients = recipe.getIngredients();
+        var matches = allocateIngredients(ingredients, copyItems(items));
+        var missing = new ArrayList<Ingredient>();
+        for (int i = 0; i < matches.length; i++) {
+            if (matches[i] < 0) missing.add(ingredients.get(i));
+        }
+        return missing;
+    }
+
+    private int[] allocateIngredients(List<Ingredient> ingredients, List<ItemStack> before) {
         int[] matches = new int[ingredients.size()];
         Arrays.fill(matches, -1);
         for (int i = 0; i < matches.length; i++) {
-            if (!findSlot(ingredients, i, matches, new boolean[FOOD], before)) return null;
+            findSlot(ingredients, i, matches, new boolean[FOOD], before);
         }
         return matches;
     }

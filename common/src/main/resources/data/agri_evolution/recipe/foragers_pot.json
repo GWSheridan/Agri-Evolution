@@ -1,0 +1,42 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:bowl"
+    },
+    [
+      {
+        "item": "minecraft:pufferfish"
+      },
+      {
+        "item": "minecraft:rotten_flesh"
+      },
+      {
+        "item": "minecraft:spider_eye"
+      },
+      {
+        "item": "minecraft:poisonous_potato"
+      },
+      {
+        "item": "minecraft:chorus_fruit"
+      },
+      {
+        "item": "minecraft:ominous_bottle"
+      }
+    ],
+    {
+      "item": "minecraft:carrot"
+    },
+    {
+      "item": "agri_evolution:ginger"
+    },
+    {
+      "item": "agri_evolution:beans"
+    }
+  ],
+  "result": {
+    "id": "agri_evolution:foragers_pot",
+    "count": 1
+  }
+}

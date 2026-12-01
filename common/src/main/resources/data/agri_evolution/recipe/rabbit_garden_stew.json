@@ -5,9 +5,14 @@
     {
       "item": "minecraft:bowl"
     },
-    {
-      "item": "minecraft:cooked_rabbit"
-    },
+    [
+      {
+        "item": "minecraft:cooked_rabbit"
+      },
+      {
+        "item": "minecraft:rabbit"
+      }
+    ],
     {
       "item": "minecraft:carrot"
     },

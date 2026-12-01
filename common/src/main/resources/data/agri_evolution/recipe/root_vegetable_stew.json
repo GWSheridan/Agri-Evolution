@@ -5,9 +5,14 @@
     {
       "item": "minecraft:bowl"
     },
-    {
-      "item": "agri_evolution:turnip"
-    },
+    [
+      {
+        "item": "agri_evolution:turnip"
+      },
+      {
+        "item": "minecraft:beetroot"
+      }
+    ],
     {
       "item": "agri_evolution:parsnip"
     },

@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "item": "minecraft:cooked_porkchop"
+      },
+      {
+        "item": "minecraft:porkchop"
+      }
+    ],
+    {
+      "item": "agri_evolution:cranberry"
+    },
+    {
+      "item": "agri_evolution:sweet_potato"
+    },
+    {
+      "item": "agri_evolution:thyme"
+    }
+  ],
+  "result": {
+    "id": "agri_evolution:cranberry_pork_roast",
+    "count": 1
+  }
+}

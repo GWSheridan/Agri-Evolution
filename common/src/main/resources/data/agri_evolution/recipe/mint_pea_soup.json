@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:bowl"
+    },
+    {
+      "item": "agri_evolution:peas"
+    },
+    {
+      "item": "agri_evolution:mint"
+    },
+    {
+      "item": "agri_evolution:onion"
+    }
+  ],
+  "result": {
+    "id": "agri_evolution:mint_pea_soup",
+    "count": 1
+  }
+}

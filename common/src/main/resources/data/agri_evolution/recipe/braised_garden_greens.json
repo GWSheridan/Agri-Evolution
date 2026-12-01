@@ -5,9 +5,14 @@
     {
       "item": "minecraft:bowl"
     },
-    {
-      "item": "agri_evolution:kale"
-    },
+    [
+      {
+        "item": "agri_evolution:kale"
+      },
+      {
+        "item": "minecraft:dried_kelp"
+      }
+    ],
     {
       "item": "agri_evolution:pak_choi"
     },

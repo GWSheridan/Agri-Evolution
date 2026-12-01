@@ -26,6 +26,7 @@ public final class FarmLedgerItem extends Item {
     }
     @Override public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> lines, TooltipFlag flag) {
         lines.add(Component.literal("Plan fields, count seeds and check growing conditions."));
+        lines.add(Component.literal("Track output and ingredient needs in Production."));
         lines.add(Component.literal("Right-click: open. Use on a machine: link to selected field."));
         lines.add(Component.literal("Sneak-use: cancel marking. Plans stay in the world save."));
     }

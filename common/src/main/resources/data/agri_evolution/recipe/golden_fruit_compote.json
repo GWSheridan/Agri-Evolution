@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:bowl"
+    },
+    [
+      {
+        "item": "minecraft:golden_carrot"
+      },
+      {
+        "item": "minecraft:golden_apple"
+      },
+      {
+        "item": "minecraft:enchanted_golden_apple"
+      }
+    ],
+    {
+      "item": "agri_evolution:cranberry"
+    },
+    {
+      "item": "minecraft:honey_bottle"
+    }
+  ],
+  "result": {
+    "id": "agri_evolution:golden_fruit_compote",
+    "count": 1
+  }
+}

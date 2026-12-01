@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0
+
+- Added a Production tab to the Farm Ledger for stock targets and ingredient requests from linked greenhouses, workshops and kitchens.
+- Added eight meals and gave every vanilla food a use in cooking. Batch Cooking supports the same ingredient choices as the crafting table.
+
 ## 1.6.2
 
 - Added optional KubeJS support on NeoForge for custom farming tools, basin upgrade ingredients, abilities and surface actions.

@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:bowl"
+    },
+    [
+      {
+        "item": "minecraft:cooked_beef"
+      },
+      {
+        "item": "minecraft:beef"
+      }
+    ],
+    {
+      "item": "agri_evolution:rice"
+    },
+    {
+      "item": "agri_evolution:pepper"
+    },
+    {
+      "item": "agri_evolution:garlic"
+    }
+  ],
+  "result": {
+    "id": "agri_evolution:pepper_beef_rice",
+    "count": 1
+  }
+}

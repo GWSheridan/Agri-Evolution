@@ -1,0 +1,32 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "item": "minecraft:cooked_chicken"
+      },
+      {
+        "item": "minecraft:chicken"
+      }
+    ],
+    [
+      {
+        "item": "minecraft:baked_potato"
+      },
+      {
+        "item": "minecraft:potato"
+      }
+    ],
+    {
+      "item": "agri_evolution:broccoli"
+    },
+    {
+      "item": "agri_evolution:rosemary"
+    }
+  ],
+  "result": {
+    "id": "agri_evolution:rosemary_chicken_tray",
+    "count": 1
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "item": "minecraft:beetroot_soup"
+      },
+      {
+        "item": "minecraft:mushroom_stew"
+      },
+      {
+        "item": "minecraft:rabbit_stew"
+      },
+      {
+        "item": "minecraft:suspicious_stew"
+      }
+    ],
+    {
+      "item": "agri_evolution:cabbage"
+    },
+    {
+      "item": "agri_evolution:sweet_potato"
+    },
+    {
+      "item": "agri_evolution:thyme"
+    }
+  ],
+  "result": {
+    "id": "agri_evolution:supper_stew",
+    "count": 1
+  }
+}

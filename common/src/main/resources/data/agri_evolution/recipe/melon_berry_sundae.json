@@ -5,9 +5,14 @@
     {
       "item": "minecraft:bowl"
     },
-    {
-      "item": "agri_evolution:cantaloupe"
-    },
+    [
+      {
+        "item": "agri_evolution:cantaloupe"
+      },
+      {
+        "item": "minecraft:melon_slice"
+      }
+    ],
     {
       "item": "agri_evolution:strawberry"
     },

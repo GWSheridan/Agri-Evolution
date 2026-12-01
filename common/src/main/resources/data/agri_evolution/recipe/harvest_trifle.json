@@ -1,0 +1,38 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "item": "minecraft:cookie"
+      },
+      {
+        "item": "minecraft:pumpkin_pie"
+      },
+      {
+        "item": "minecraft:cake"
+      }
+    ],
+    [
+      {
+        "item": "agri_evolution:blackberry"
+      },
+      {
+        "item": "minecraft:sweet_berries"
+      },
+      {
+        "item": "minecraft:glow_berries"
+      }
+    ],
+    {
+      "item": "minecraft:milk_bucket"
+    },
+    {
+      "item": "agri_evolution:raspberry"
+    }
+  ],
+  "result": {
+    "id": "agri_evolution:harvest_trifle",
+    "count": 1
+  }
+}

@@ -38,7 +38,54 @@ public final class CookingGameTests {
                 h.assertFalse(recipe.matches(CraftingInput.of(3,3,incomplete),level),"Missing ingredient rejected: "+dish.id());
             }
         }
-        h.assertTrue(CookingFoods.ALL.size()==44,"44 dishes loaded");h.succeed();
+        h.assertTrue(CookingFoods.ALL.size()==52,"52 dishes loaded");h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void vanillaFoodsAreMealIngredients(GameTestHelper h) {
+        var level = h.getLevel();
+        var manager = level.getRecipeManager();
+        var used = new HashSet<Item>();
+        for (var dish : CookingFoods.ALL) {
+            var recipe = BatchCookingBlockEntity.recipe(manager, level.registryAccess(), dish);
+            h.assertTrue(recipe != null, "Batch Cooking can find " + dish.id());
+            var variants = new ArrayList<List<ItemStack>>();
+            variants.add(List.of());
+            boolean alternatives = false;
+            for (var ingredient : recipe.getIngredients()) {
+                var options = ingredient.getItems();
+                alternatives |= options.length > 1;
+                var expanded = new ArrayList<List<ItemStack>>();
+                for (var partial : variants) {
+                    for (var option : options) {
+                        used.add(option.getItem());
+                        var next = new ArrayList<>(partial);
+                        next.add(option.copyWithCount(1));
+                        expanded.add(next);
+                    }
+                }
+                variants = expanded;
+            }
+            if (!alternatives) continue;
+            for (var variant : variants) {
+                while (variant.size() < 9) variant.add(ItemStack.EMPTY);
+                var input = CraftingInput.of(3, 3, variant);
+                var matches = manager.getAllRecipesFor(RecipeType.CRAFTING).stream()
+                        .filter(candidate -> candidate.value().matches(input, level)).toList();
+                h.assertTrue(matches.size() == 1 && matches.getFirst().value() == recipe,
+                        "Vanilla ingredients must match just their intended meal: " + dish.id());
+            }
+        }
+        var missing = new ArrayList<ResourceLocation>();
+        for (var item : BuiltInRegistries.ITEM) {
+            var id = BuiltInRegistries.ITEM.getKey(item);
+            if (id.getNamespace().equals("minecraft") && (new ItemStack(item).has(DataComponents.FOOD) || item == Items.CAKE)
+                    && !used.contains(item)) {
+                missing.add(id);
+            }
+        }
+        h.assertTrue(missing.isEmpty(), "Vanilla foods without a meal recipe: " + missing);
+        h.succeed();
     }
 
     @GameTest(template="empty") public static void eatingRestoresHungerAndReturnsBowls(GameTestHelper h) {

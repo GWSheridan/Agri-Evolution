@@ -2,9 +2,14 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    {
-      "item": "minecraft:cooked_mutton"
-    },
+    [
+      {
+        "item": "minecraft:cooked_mutton"
+      },
+      {
+        "item": "minecraft:mutton"
+      }
+    ],
     {
       "item": "agri_evolution:peas"
     },
