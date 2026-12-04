@@ -42,6 +42,7 @@ public final class FarmLedgerData extends SavedData {
         public final List<String> machineTypes = new ArrayList<>();
         public final List<String> machineStatus = new ArrayList<>();
         public final Map<ResourceLocation, Integer> targets = new LinkedHashMap<>();
+        final Map<String, FarmProjects.Progress> projects = new LinkedHashMap<>();
         public final String[] actual;
         public final int[] flags;
         public final long[] observed;
@@ -77,6 +78,7 @@ public final class FarmLedgerData extends SavedData {
                 production.add(target);
             });
             t.put("Targets", production);
+            t.put("Projects", FarmProjects.save(projects));
             t.put("Actual", strings(actual)); t.putIntArray("Flags", flags); t.putLongArray("Observed", observed); t.putLong("SurveyedAt", surveyedAt); return t;
         }
     }
@@ -178,6 +180,7 @@ public final class FarmLedgerData extends SavedData {
             int amount = target.getInt("Amount");
             if (item != null && amount > 0 && amount <= MAX_TARGET_AMOUNT) f.targets.putIfAbsent(item, amount);
         }
+        FarmProjects.load(t.getCompound("Projects"), f.projects);
         var actual = readStrings(t.getCompound("Actual"), f.size()); if (actual != null) System.arraycopy(actual, 0, f.actual, 0, f.size());
         var flags = t.getIntArray("Flags"); if (flags.length == f.size()) System.arraycopy(flags, 0, f.flags, 0, f.size());
         var times = t.getLongArray("Observed"); if (times.length == f.size()) System.arraycopy(times, 0, f.observed, 0, f.size());

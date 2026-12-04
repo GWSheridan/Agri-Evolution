@@ -19,6 +19,8 @@ public final class AEBlockEntities {
             "irrigation_valve", () -> BlockEntityType.Builder.of(IrrigationValveBlockEntity::new, AEBlocks.IRRIGATION_VALVE.get()).build(null));
     public static final Supplier<BlockEntityType<SeedVaultBlockEntity>> SEED_VAULT = TYPES.register(
             "seed_vault", () -> BlockEntityType.Builder.of(SeedVaultBlockEntity::new, AEBlocks.SEED_VAULT.get()).build(null));
+    public static final Supplier<BlockEntityType<ProduceDepotBlockEntity>> PRODUCE_DEPOT = TYPES.register(
+            "produce_depot", () -> BlockEntityType.Builder.of(ProduceDepotBlockEntity::new, AEBlocks.PRODUCE_DEPOT.get()).build(null));
 
     // Keep the old block entity type ID for save compatibility. Every species-specific
     // AgriCropBlock must be listed here, otherwise planting it throws

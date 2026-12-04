@@ -33,6 +33,7 @@
   "block.agri_evolution.garden_order_board": "Garden Order Board",
   "block.agri_evolution.compost_bin": "Compost Bin",
   "block.agri_evolution.seed_vault": "Seed Vault",
+  "block.agri_evolution.produce_depot": "Produce Depot",
   "item.agri_evolution.pulled_weeds": "Pulled Weeds",
   "advancements.agri_evolution.farming.root.title": "Agri Evolution",
   "advancements.agri_evolution.farming.root.description": "Grow your garden",

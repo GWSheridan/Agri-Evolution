@@ -20,6 +20,9 @@ public final class AEBlocks {
             () -> new CompostBinBlock(BlockBehaviour.Properties.of().strength(2).sound(SoundType.WOOD)));
     public static final Supplier<SeedVaultBlock> SEED_VAULT = BLOCKS.register("seed_vault",
             () -> new SeedVaultBlock(BlockBehaviour.Properties.of().strength(2.5f).sound(SoundType.WOOD)));
+    public static final Supplier<ProduceDepotBlock> PRODUCE_DEPOT = BLOCKS.register("produce_depot",
+            () -> new ProduceDepotBlock(BlockBehaviour.Properties.of().strength(2.5f).sound(SoundType.WOOD)
+                    .pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK)));
     public static final Supplier<GardenWorkBlock> GARDEN_ORDER_BOARD = BLOCKS.register("garden_order_board",
             () -> new GardenWorkBlock(BlockBehaviour.Properties.of().strength(2).sound(SoundType.WOOD).noOcclusion(), false));
     public static final Supplier<GardenWorkBlock> PRESERVING_STATION = BLOCKS.register("preserving_station",

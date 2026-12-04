@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0
+
+- Added the 54-slot Produce Depot with hopper access and Farm Ledger stock tracking.
+- Linked depots can supply one Workshop job or one queued meal from the Ledger.
+- Added three shared field projects with placeable achievement banners.
+
 ## 1.7.0
 
 - Added a Production tab to the Farm Ledger for stock targets and ingredient requests from linked greenhouses, workshops and kitchens.

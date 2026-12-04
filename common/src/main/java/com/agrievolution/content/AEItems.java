@@ -17,6 +17,8 @@ public final class AEItems {
     public static final Supplier<Item> PULLED_WEEDS = ITEMS.registerItem("pulled_weeds", Item::new, new Item.Properties());
     public static final Supplier<BlockItem> SEED_VAULT = ITEMS.registerItem("seed_vault",
             properties -> new BlockItem(AEBlocks.SEED_VAULT.get(), properties), new Item.Properties());
+    public static final Supplier<BlockItem> PRODUCE_DEPOT = ITEMS.registerItem("produce_depot",
+            properties -> new BlockItem(AEBlocks.PRODUCE_DEPOT.get(), properties), new Item.Properties());
 
     public static final Supplier<BlockItem> VERTICAL_GREENHOUSE = ITEMS.registerItem("vertical_greenhouse",
             properties -> new IrrigationFittingItem(AEBlocks.VERTICAL_GREENHOUSE.get(), properties), new Item.Properties());

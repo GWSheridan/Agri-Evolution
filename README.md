@@ -66,6 +66,14 @@ In **Production**, save up to eight stock targets per field. Enter an item ID or
 
 Every vanilla food can go into a meal, including raw meats, stews, cake and golden foods. Use a crafting table or queue the dish at a Batch Cooking Station. Meals have their own food values and effects, even when you use a special ingredient such as an enchanted golden apple.
 
+## Connected Farms
+
+Craft a 54-slot Produce Depot with a barrel, four planks and two copper ingots. Link it to a field with the Farm Ledger. Its contents count toward that field's stock targets, and hoppers can load and unload it.
+
+Choose a Workshop target or queue a meal, then open **Production → Ingredient requests** and click **Supply next job**. Linked depots can supply the missing ingredients for one job. Stay within 64 blocks of the field and the machines in the same dimension.
+
+Open **Production → Projects** to contribute to Harvest Share, Irrigation Fund or Community Supper. Editors can contribute from their main inventory. The field owner can claim one named banner for each completed project and display it at the farm. [Connected Farms guide](https://github.com/GWSheridan/Agri-Evolution/wiki/Connected-Farms)
+
 ## Resource Workshop
 
 Craft a Resource Workshop with copper ingots, a piston, smooth stone and a crafting table. Open it and use the arrows to check a recipe's material, binder and required tier. Insert the two ingredients to start processing. A full output pauses work.

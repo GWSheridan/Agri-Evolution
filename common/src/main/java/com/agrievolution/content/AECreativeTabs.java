@@ -301,6 +301,7 @@ public final class AECreativeTabs {
                         output.accept(AEItems.COMPOST_BIN.get());
                         output.accept(AEItems.PULLED_WEEDS.get());
                         output.accept(AEItems.SEED_VAULT.get());
+                        output.accept(AEItems.PRODUCE_DEPOT.get());
                         output.accept(AEItems.GARDEN_ORDER_BOARD.get());
                         output.accept(AEItems.IRRIGATION_CONTROLLER.get());
                         output.accept(AEItems.PRESERVING_STATION.get());

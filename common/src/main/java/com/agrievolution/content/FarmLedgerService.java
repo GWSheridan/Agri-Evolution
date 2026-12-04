@@ -34,6 +34,7 @@ public final class FarmLedgerService {
         UUID productionField;
         ResourceLocation surveyedItem;
         long nextProductionTick;
+        long nextSupplyTick;
         CompoundTag productionSnapshot = new CompoundTag();
     }
     private static Session session(ServerPlayer p) { return FarmLedgerData.get(p.serverLevel()).sessions.computeIfAbsent(p.getUUID(), id -> new Session()); }
@@ -115,6 +116,13 @@ public final class FarmLedgerService {
                         s.productionItem = amount == 0 ? null : item;
                     }
                 }
+                case "supply" -> {
+                    if (now < s.nextSupplyTick || !input.contains("Pos", Tag.TAG_LONG)) return;
+                    s.nextSupplyTick = now + 5;
+                    message = FarmSupplies.supply(p, f, BlockPos.of(input.getLong("Pos")), itemId(input.getString("Item")));
+                }
+                case "contribute" -> message = FarmProjects.contribute(p, f, FarmProjects.find(input.getString("Project")));
+                case "claimBanner" -> message = FarmProjects.claim(p, f, FarmProjects.find(input.getString("Project")));
                 default -> message = "Unknown ledger action.";
             }
         }
@@ -205,7 +213,8 @@ public final class FarmLedgerService {
         if (state.getBlock() instanceof VerticalGreenhouseBlock) { var c = VerticalGreenhouseBlock.controller(level, pos, state); return c == null ? null : c.getBlockPos(); }
         var entity = level.getBlockEntity(pos);
         return entity instanceof BotanicalGreenhouseBlockEntity || entity instanceof IrrigationControllerBlockEntity
-                || entity instanceof ResourceWorkshopBlockEntity || entity instanceof BatchCookingBlockEntity ? pos.immutable() : null;
+                || entity instanceof ResourceWorkshopBlockEntity || entity instanceof BatchCookingBlockEntity
+                || entity instanceof ProduceDepotBlockEntity ? pos.immutable() : null;
     }
     static void cancel(Session s) { s.corner = null; s.marking = false; s.markingStack = null; }
     public static void cancelMarking(ServerPlayer p) { cancel(session(p)); }
@@ -306,6 +315,7 @@ public final class FarmLedgerService {
                 else if (be instanceof IrrigationControllerBlockEntity controller) status = "Controller: " + (controller.enabled()?"enabled":"paused") + ", active zone " + (controller.active()+1) + ", reserve " + controller.reserveWater() + " mB";
                 else if (be instanceof ResourceWorkshopBlockEntity) status = "Resource Workshop";
                 else if (be instanceof BatchCookingBlockEntity) status = "Batch Cooking Station";
+                else if (be instanceof ProduceDepotBlockEntity) status = "Produce Depot";
                 else status = "Missing machine";
             }
             f.machineStatus.add(pos.toShortString() + " — " + status);

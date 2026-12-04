@@ -189,8 +189,12 @@ public final class BatchCookingBlockEntity extends BaseContainerBlockEntity impl
     }
 
     List<Ingredient> missingIngredients(ShapelessRecipe recipe) {
+        return missingIngredients(recipe, items);
+    }
+
+    List<Ingredient> missingIngredients(ShapelessRecipe recipe, List<ItemStack> inputs) {
         var ingredients = recipe.getIngredients();
-        var matches = allocateIngredients(ingredients, copyItems(items));
+        var matches = allocateIngredients(ingredients, copyItems(inputs));
         var missing = new ArrayList<Ingredient>();
         for (int i = 0; i < matches.length; i++) {
             if (matches[i] < 0) missing.add(ingredients.get(i));

@@ -17,6 +17,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.level.block.entity.BlockEntity;
 
 final class FarmProduction {
     private static final int OPTION_LIMIT = 8;
@@ -29,21 +30,16 @@ final class FarmProduction {
         var inventory = new HashMap<String, Integer>();
         var stations = new ListTag();
         int known = 0, linked = 0;
-        var workshopRecipes = focusedItem == null ? List.<RecipeHolder<ResourceWorkshopRecipe>>of()
-                : level.getRecipeManager().getAllRecipesFor(AERecipes.RESOURCE_WORKSHOP.get()).stream()
-                        .filter(entry -> id(entry.value().result()).equals(focusedItem.toString()))
-                        .sorted(Comparator.comparing(RecipeHolder::id)).toList();
+        var workshopRecipes = workshopRecipes(level, focusedItem);
+        int depots = 0;
         for (int i = 0; i < field.machines.size(); i++) {
             if (i >= field.machineTypes.size() || !produces(field.machineTypes.get(i))) continue;
             linked++;
-            var pos = field.machines.get(i);
-            if (!level.hasChunkAt(pos) || player.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5) > 4096
-                    || !level.mayInteract(player, pos)) continue;
-            var entity = level.getBlockEntity(pos);
-            if (entity == null || !BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(entity.getType()).toString().equals(field.machineTypes.get(i))) continue;
+            var entity = linkedMachine(player, field, i);
+            if (entity == null) continue;
             known++;
             var station = new CompoundTag();
-            station.putLong("Pos", pos.asLong());
+            station.putLong("Pos", entity.getBlockPos().asLong());
             if (entity instanceof ResourceWorkshopBlockEntity workshop) {
                 count(inventory, workshop, ResourceWorkshopBlockEntity.OUTPUT, ResourceWorkshopBlockEntity.SLOTS);
                 workshopRequests(workshop, workshopRecipes, station);
@@ -56,6 +52,9 @@ final class FarmProduction {
                 count(inventory, greenhouse, VerticalGreenhouseBlockEntity.HARVEST, VerticalGreenhouseBlockEntity.OFFSPRING);
             } else if (entity instanceof BotanicalGreenhouseBlockEntity greenhouse) {
                 count(inventory, greenhouse, 0, BotanicalGreenhouseBlockEntity.STORAGE_SIZE);
+            } else if (entity instanceof ProduceDepotBlockEntity depot) {
+                count(inventory, depot, 0, ProduceDepotBlockEntity.SIZE);
+                depots++;
             }
         }
         var stock = new CompoundTag();
@@ -75,6 +74,7 @@ final class FarmProduction {
         result.putBoolean("Nearby", true);
         result.putInt("Linked", linked);
         result.putInt("Known", known);
+        result.putInt("Depots", depots);
         result.put("Stock", stock);
         result.put("Stations", stations);
         return result;
@@ -83,9 +83,36 @@ final class FarmProduction {
     private static boolean produces(String type) {
         return switch (type) {
             case "agri_evolution:resource_workshop", "agri_evolution:batch_cooking_station",
-                 "agri_evolution:vertical_greenhouse", "agri_evolution:botanical_greenhouse" -> true;
+                 "agri_evolution:vertical_greenhouse", "agri_evolution:botanical_greenhouse", "agri_evolution:produce_depot" -> true;
             default -> false;
         };
+    }
+
+    static BlockEntity linkedMachine(ServerPlayer player, FarmLedgerData.Field field, int index) {
+        if (index < 0 || index >= field.machines.size() || index >= field.machineTypes.size()) return null;
+        var pos = field.machines.get(index);
+        var level = player.serverLevel();
+        if (!level.hasChunkAt(pos) || player.distanceToSqr(pos.getX()+.5, pos.getY()+.5, pos.getZ()+.5) > 4096
+                || !level.mayInteract(player, pos) || !level.hasChunkAt(pos)) return null;
+        var entity = level.getBlockEntity(pos);
+        return entity != null && !entity.isRemoved()
+                && BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(entity.getType()).toString().equals(field.machineTypes.get(index)) ? entity : null;
+    }
+
+    static List<RecipeHolder<ResourceWorkshopRecipe>> workshopRecipes(ServerLevel level, ResourceLocation product) {
+        return product == null ? List.of() : level.getRecipeManager().getAllRecipesFor(AERecipes.RESOURCE_WORKSHOP.get()).stream()
+                .filter(entry -> id(entry.value().result()).equals(product.toString()))
+                .sorted(Comparator.comparing(RecipeHolder::id)).toList();
+    }
+
+    static RecipeHolder<ResourceWorkshopRecipe> preferredWorkshopRecipe(ResourceWorkshopBlockEntity workshop,
+                                            List<RecipeHolder<ResourceWorkshopRecipe>> recipes) {
+        var material = workshop.getItem(ResourceWorkshopBlockEntity.MATERIAL);
+        var binder = workshop.getItem(ResourceWorkshopBlockEntity.BINDER);
+        return recipes.stream().min(Comparator.comparingInt((RecipeHolder<ResourceWorkshopRecipe> entry) ->
+                        Math.max(0, entry.value().tier() - workshop.tier()))
+                .thenComparingInt(entry -> missing(entry.value().material(), entry.value().materialCount(), material.copy())
+                        + missing(entry.value().binder(), entry.value().binderCount(), binder.copy()))).orElse(null);
     }
 
     private static void count(Map<String, Integer> stock, Container container, int start, int end) {
@@ -100,13 +127,11 @@ final class FarmProduction {
         station.putString("Machine", "workshop");
         station.putInt("Tier", workshop.tier());
         station.putString("Status", workshop.status().name());
-        if (recipes.isEmpty()) return;
+        var choice = preferredWorkshopRecipe(workshop, recipes);
+        if (choice == null) return;
         var material = workshop.getItem(ResourceWorkshopBlockEntity.MATERIAL).copy();
         var binder = workshop.getItem(ResourceWorkshopBlockEntity.BINDER).copy();
-        var best = recipes.stream().map(RecipeHolder::value)
-                .min(Comparator.comparingInt((ResourceWorkshopRecipe recipe) -> Math.max(0, recipe.tier() - workshop.tier()))
-                        .thenComparingInt(recipe -> missing(recipe.material(), recipe.materialCount(), material)
-                                + missing(recipe.binder(), recipe.binderCount(), binder))).orElseThrow();
+        var best = choice.value();
         station.putString("Result", id(best.result()));
         station.putInt("RequiredTier", best.tier());
         var needs = new ListTag();
@@ -123,6 +148,7 @@ final class FarmProduction {
         station.putString("Machine", "kitchen");
         station.putString("Status", kitchen.status().name());
         var order = kitchen.order(0);
+        station.putBoolean("Queued", order != null);
         var dish = order != null ? CookingFoods.ALL.get(order.dish()) : CookingFoods.ALL.stream()
                 .filter(candidate -> focusedItem != null && BuiltInRegistries.ITEM.getKey(candidate.item().get()).equals(focusedItem))
                 .findFirst().orElse(null);

@@ -33,7 +33,9 @@ public final class FarmLedgerScreen extends AbstractContainerScreen<FarmLedgerMe
     private EditBox nameBox, searchBox, playerBox;
     private String targetItem = "", targetAmount = "16";
     private ResourceLocation focusedTarget;
-    private boolean ingredientView;
+    private enum ProductionPage { TARGETS, REQUESTS, PROJECTS }
+    private ProductionPage productionPage = ProductionPage.TARGETS;
+    private int projectIndex;
     private int targetPage, stationIndex, requestPage;
     private final Map<Integer, List<Component>> requestTooltips = new LinkedHashMap<>();
     private List<Item> seedOptions = List.of();
@@ -164,11 +166,22 @@ public final class FarmLedgerScreen extends AbstractContainerScreen<FarmLedgerMe
     private void label(String s,int lx,int ly){labels.add(s);labelPositions.add(new int[]{lx,ly});}
 
     private void production() {
-        button("Targets", x+8, body, 64, () -> { ingredientView=false; rebuild(); }, ingredientView);
-        button("Ingredient requests", x+76, body, 110, () -> { ingredientView=true; requestPage=0; rebuild(); }, !ingredientView);
+        button("Targets", x+8, body, 52, () -> showProduction(ProductionPage.TARGETS), productionPage != ProductionPage.TARGETS);
+        button("Ingredient requests", x+64, body, 105, () -> showProduction(ProductionPage.REQUESTS), productionPage != ProductionPage.REQUESTS);
+        button("Projects", x+173, body, 63, () -> showProduction(ProductionPage.PROJECTS), productionPage != ProductionPage.PROJECTS);
         var snapshot = FarmLedgerClient.latest.getCompound("Production");
-        if (ingredientView) productionRequests(snapshot);
-        else productionTargets(snapshot);
+        switch (productionPage) {
+            case TARGETS -> productionTargets(snapshot);
+            case REQUESTS -> productionRequests(snapshot);
+            case PROJECTS -> productionProjects();
+        }
+    }
+
+    private void showProduction(ProductionPage page) {
+        productionPage = page;
+        requestPage = 0;
+        if (field()!=null) send("watch", layoutTag());
+        rebuild();
     }
 
     private void productionTargets(CompoundTag snapshot) {
@@ -176,7 +189,7 @@ public final class FarmLedgerScreen extends AbstractContainerScreen<FarmLedgerMe
         var stock = snapshot.getCompound("Stock");
         String summary = !FarmLedgerClient.latest.getBoolean("Nearby") ? "Move within 64 blocks of the field to check stock."
                 : !snapshot.getBoolean("Nearby") ? "Checking linked machines…"
-                : snapshot.getInt("Linked")==0 ? "Use the ledger on a greenhouse, workshop or kitchen to link it."
+                : snapshot.getInt("Linked")==0 ? "Use the ledger on a depot or machine to link it."
                 : "Stock from " + snapshot.getInt("Known") + " of " + snapshot.getInt("Linked") + " linked machines";
         label(summary, x+10, body+24);
         int rows = Math.max(1, (bodyH-63)/20);
@@ -270,7 +283,44 @@ public final class FarmLedgerScreen extends AbstractContainerScreen<FarmLedgerMe
                 }
             }
             if (pages>1) button("More", x+w-57, body+bodyH-20, 49, () -> { requestPage=(requestPage+1)%pages; rebuild(); }, true);
+            boolean canSupply = editor() && snapshot.getInt("Depots") > 0 && !result.isEmpty() && !needs.isEmpty()
+                    && (workshop || station.getBoolean("Queued"));
+            if (canSupply) {
+                button("Supply next job", x+8, body+bodyH-20, 99, () -> {
+                    var input = layoutTag();
+                    input.putString("Item", result);
+                    input.putLong("Pos", station.getLong("Pos"));
+                    send("supply", input);
+                }, true);
+            }
         }
+    }
+
+    private void productionProjects() {
+        var project = FarmProjects.ALL.get(projectIndex);
+        boolean ready = FarmProjects.complete(field(), project);
+        boolean claimed = FarmProjects.claimed(field(), project);
+        boolean nearby = FarmLedgerClient.latest.getBoolean("Nearby");
+        button((projectIndex+1)+"/"+FarmProjects.ALL.size()+" >", x+w-57, body, 49, () -> {
+            projectIndex=(projectIndex+1)%FarmProjects.ALL.size();
+            rebuild();
+        }, true);
+        label(project.name() + (ready ? " • Completed" : ""), x+10, body+24);
+        for (int i=0;i<project.goals().size();i++) {
+            var goal = project.goals().get(i);
+            label(FarmProjects.delivered(field(), project, i)+"/"+goal.amount()+"  "+seedName(goal.item().toString()), x+10, body+39+i*12);
+        }
+        label(claimed ? "Banner claimed" : ready ? "The owner can claim the project banner."
+                : nearby ? "Reward: "+project.banner().get().getDescription().getString() : "Move within 64 blocks to contribute.", x+10, body+79);
+        int row = body+bodyH-20;
+        button("Contribute", x+8, row, 80, () -> projectAction("contribute", project), !ready && editor() && nearby);
+        button("Claim banner", x+92, row, 86, () -> projectAction("claimBanner", project), ready && !claimed && owner() && nearby);
+    }
+
+    private void projectAction(String action, FarmProjects.Project project) {
+        var input = layoutTag();
+        input.putString("Project", project.id());
+        send(action, input);
     }
     private void sharing() {
         playerBox=box(x+10,body+2,w-126,36,playerName,s->playerName=s);
@@ -292,7 +342,7 @@ public final class FarmLedgerScreen extends AbstractContainerScreen<FarmLedgerMe
         String message=FarmLedgerClient.latest.getString("Message");if(!message.isEmpty())note(message);
         boolean selectionChanged=field()==null||draftId==null||!field().id.equals(draftId);
         if (selectionChanged) {
-            focusedTarget=null; targetItem=""; targetAmount="16"; targetPage=0; stationIndex=0; requestPage=0;
+            focusedTarget=null; targetItem=""; targetAmount="16"; targetPage=0; stationIndex=0; requestPage=0; projectIndex=0;
         }
         if(field()==null||field().id.equals(pendingField))pendingField=null;
         var f=field();if(f!=null){if(tab!=0||!hasFocusedEditBox())fieldName=f.name;if(!dirty)loadDraft();else if(f.id.equals(draftId)&&f.revision!=draftRevision){
@@ -304,7 +354,7 @@ public final class FarmLedgerScreen extends AbstractContainerScreen<FarmLedgerMe
     private boolean hasFocusedEditBox(){return getFocused() instanceof EditBox;}
     private CompoundTag layoutTag(){
         var t=new CompoundTag();t.putInt("Layout",slot);t.putBoolean("Preview",FarmLedgerClient.preview);
-        t.putBoolean("Production",tab==PRODUCTION);
+        t.putBoolean("Production",tab==PRODUCTION && productionPage!=ProductionPage.PROJECTS);
         if (focusedTarget!=null) t.putString("Focus",focusedTarget.toString());
         return t;
     }

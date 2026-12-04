@@ -4,6 +4,7 @@
     "agri_evolution:garden_order_board",
     "agri_evolution:preserving_station",
     "agri_evolution:compost_bin",
-    "agri_evolution:seed_vault"
+    "agri_evolution:seed_vault",
+    "agri_evolution:produce_depot"
   ]
 }
