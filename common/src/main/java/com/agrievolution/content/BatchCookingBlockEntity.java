@@ -38,6 +38,7 @@ public final class BatchCookingBlockEntity extends BaseContainerBlockEntity impl
     private Status status = Status.IDLE;
     private int nextOrderId;
     private boolean cooking;
+    FarmLogistics.Route autoSupply;
     record Order(int id, int dish, int count) {}
     private record PreparedMeal(Status status, NonNullList<ItemStack> contents) {}
     public enum Status { IDLE, COOKING, MISSING_INGREDIENTS, OUTPUT_FULL, RECIPE_UNAVAILABLE, CONTAINERS_FULL, QUEUED }
@@ -95,7 +96,10 @@ public final class BatchCookingBlockEntity extends BaseContainerBlockEntity impl
     }
 
     void serverTick() {
-        if (level instanceof ServerLevel server && server.getGameTime() % 20 == 0) cookOne(server);
+        if (level instanceof ServerLevel server && server.getGameTime() % 20 == 0) {
+            if (autoSupply != null) FarmLogistics.supply(server, this, autoSupply);
+            cookOne(server);
+        }
     }
 
     void cookOne(ServerLevel server) {
@@ -124,15 +128,7 @@ public final class BatchCookingBlockEntity extends BaseContainerBlockEntity impl
             if (sameAttempt(server, job, before)) status = Status.MISSING_INGREDIENTS;
             return;
         }
-        var prepared = prepareMeal(server, shaped, dish, matches, before);
-        if (prepared.status() == Status.CONTAINERS_FULL) {
-            // Prefer fewer container returns without excluding required milk buckets or similar inputs.
-            var fresh = matchFreshIngredients(ingredients, before);
-            if (fresh != null) {
-                var alternative = prepareMeal(server, shaped, dish, fresh, before);
-                if (alternative.status() == Status.COOKING) prepared = alternative;
-            }
-        }
+        var prepared = prepareMealWithReturns(server, shaped, dish, matches, before);
         var currentRecipe = server.getRecipeManager().byKey(ResourceLocation.fromNamespaceAndPath("agri_evolution", dish.id())).orElse(null);
         if (!sameAttempt(server, job, before) || currentRecipe == null || currentRecipe.value() != shaped) return;
         status = prepared.status();
@@ -172,6 +168,23 @@ public final class BatchCookingBlockEntity extends BaseContainerBlockEntity impl
             if (stack.isEmpty()) next.set(slot, ItemStack.EMPTY);
         }
         return new PreparedMeal(Status.COOKING, next);
+    }
+
+    private PreparedMeal prepareMealWithReturns(ServerLevel server, ShapelessRecipe recipe, CookingFoods.Dish dish,
+                                                 int[] matches, List<ItemStack> before) {
+        var prepared = prepareMeal(server, recipe, dish, matches, before);
+        if (prepared.status() != Status.CONTAINERS_FULL) return prepared;
+        // Prefer fewer container returns without excluding required milk buckets or similar inputs.
+        var fresh = matchFreshIngredients(recipe.getIngredients(), before);
+        if (fresh == null) return prepared;
+        var alternative = prepareMeal(server, recipe, dish, fresh, before);
+        return alternative.status() == Status.COOKING ? alternative : prepared;
+    }
+
+    Status supplyStatus(ServerLevel server, ShapelessRecipe recipe, CookingFoods.Dish dish, List<ItemStack> inputs) {
+        var before = copyItems(inputs);
+        var matches = matchIngredients(recipe.getIngredients(), before);
+        return matches == null ? Status.MISSING_INGREDIENTS : prepareMealWithReturns(server, recipe, dish, matches, before).status();
     }
 
     public static ShapelessRecipe recipe(RecipeManager manager, HolderLookup.Provider registries, CookingFoods.Dish dish) {
@@ -344,6 +357,7 @@ public final class BatchCookingBlockEntity extends BaseContainerBlockEntity impl
     @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         ContainerHelper.saveAllItems(tag, items, registries);
+        FarmLogistics.save(tag, autoSupply);
         var entries = new ListTag();
         for (var order : queue) {
             var entry = new CompoundTag();
@@ -358,6 +372,7 @@ public final class BatchCookingBlockEntity extends BaseContainerBlockEntity impl
         super.loadAdditional(tag, registries);
         items = NonNullList.withSize(SLOTS, ItemStack.EMPTY);
         ContainerHelper.loadAllItems(tag, items, registries);
+        autoSupply = FarmLogistics.load(tag, false);
         queue.clear();
         for (Tag entry : tag.getList("CookingQueue", Tag.TAG_COMPOUND)) {
             if (queue.size() >= QUEUE_LIMIT) break;

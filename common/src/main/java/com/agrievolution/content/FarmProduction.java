@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -24,6 +25,10 @@ final class FarmProduction {
     private record Choices(List<String> items, boolean more) {}
 
     static CompoundTag survey(ServerPlayer player, FarmLedgerData.Field field, ResourceLocation focusedItem) {
+        return survey(player, field, focusedItem, null);
+    }
+
+    static CompoundTag survey(ServerPlayer player, FarmLedgerData.Field field, ResourceLocation focusedItem, BlockPos focusStation) {
         var result = new CompoundTag();
         if (!field.canView(player.getUUID()) || !FarmLedgerService.nearby(player, field)) return result;
         var level = player.serverLevel();
@@ -31,7 +36,7 @@ final class FarmProduction {
         var stations = new ListTag();
         int known = 0, linked = 0;
         var workshopRecipes = workshopRecipes(level, focusedItem);
-        int depots = 0;
+        var depots = new ListTag();
         for (int i = 0; i < field.machines.size(); i++) {
             if (i >= field.machineTypes.size() || !produces(field.machineTypes.get(i))) continue;
             linked++;
@@ -54,13 +59,25 @@ final class FarmProduction {
                 count(inventory, greenhouse, 0, BotanicalGreenhouseBlockEntity.STORAGE_SIZE);
             } else if (entity instanceof ProduceDepotBlockEntity depot) {
                 count(inventory, depot, 0, ProduceDepotBlockEntity.SIZE);
-                depots++;
+                station.put("Reserves", depot.saveReserves());
+                depots.add(station);
             }
         }
         var stock = new CompoundTag();
         field.targets.keySet().forEach(item -> stock.putInt(item.toString(), inventory.getOrDefault(item.toString(), 0)));
+        CompoundTag inspected = null;
         for (var entry : stations) {
             var station = (CompoundTag) entry;
+            var pos = BlockPos.of(station.getLong("Pos"));
+            var block = level.hasChunkAt(pos) ? level.getBlockEntity(pos) : null;
+            var route = FarmLogistics.route(block);
+            if (block != null && FarmLogistics.active(level, block, route)) {
+                boolean ownRoute = route.field().equals(field.id);
+                station.putBoolean("Auto", ownRoute);
+                station.putBoolean("AutoElsewhere", !ownRoute);
+                if (ownRoute && route.product() != null) station.putString("AutoTarget", route.product().toString());
+            }
+            if (inspected == null || pos.equals(focusStation)) inspected = station;
             for (var tag : station.getList("Needs", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
                 var request = (CompoundTag) tag;
                 var options = request.getList("Options", net.minecraft.nbt.Tag.TAG_STRING);
@@ -71,10 +88,18 @@ final class FarmProduction {
                 request.putInt("Stock", available);
             }
         }
+        if (inspected != null && field.canEdit(player.getUUID())) {
+            boolean autoTarget = inspected.contains("AutoTarget");
+            String item = inspected.getString(autoTarget ? "AutoTarget" : "Result");
+            if (!item.isEmpty()) {
+                inspected.putString("SupplyStatus", FarmSupplies.inspect(player, field, BlockPos.of(inspected.getLong("Pos")), ResourceLocation.parse(item)));
+            }
+        }
         result.putBoolean("Nearby", true);
         result.putInt("Linked", linked);
         result.putInt("Known", known);
-        result.putInt("Depots", depots);
+        result.putInt("Depots", depots.size());
+        result.put("DepotList", depots);
         result.put("Stock", stock);
         result.put("Stations", stations);
         return result;
@@ -92,11 +117,15 @@ final class FarmProduction {
         if (index < 0 || index >= field.machines.size() || index >= field.machineTypes.size()) return null;
         var pos = field.machines.get(index);
         var level = player.serverLevel();
-        if (!level.hasChunkAt(pos) || player.distanceToSqr(pos.getX()+.5, pos.getY()+.5, pos.getZ()+.5) > 4096
+        if (!level.hasChunkAt(pos) || !reachable(player, pos)
                 || !level.mayInteract(player, pos) || !level.hasChunkAt(pos)) return null;
         var entity = level.getBlockEntity(pos);
         return entity != null && !entity.isRemoved()
                 && BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(entity.getType()).toString().equals(field.machineTypes.get(index)) ? entity : null;
+    }
+
+    static boolean reachable(ServerPlayer player, BlockPos pos) {
+        return player.distanceToSqr(pos.getX()+.5, pos.getY()+.5, pos.getZ()+.5) <= 4096;
     }
 
     static List<RecipeHolder<ResourceWorkshopRecipe>> workshopRecipes(ServerLevel level, ResourceLocation product) {

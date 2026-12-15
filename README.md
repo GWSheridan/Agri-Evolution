@@ -74,6 +74,10 @@ Choose a Workshop target or queue a meal, then open **Production → Ingredient 
 
 Open **Production → Projects** to contribute to Harvest Share, Irrigation Fund or Community Supper. Editors can contribute from their main inventory. The field owner can claim one named banner for each completed project and display it at the farm. [Connected Farms guide](https://github.com/GWSheridan/Agri-Evolution/wiki/Connected-Farms)
 
+Field owners can turn on **Auto** for each Workshop or Batch Cooking Station in **Ingredient requests**. A Workshop uses the selected saved target, and a kitchen uses the first queued meal. Automatic supply runs while the owner is nearby, even with the Ledger closed. The request shows which ingredient is missing or whether output space is blocking the job.
+
+Use **Production → Reserves** to set the stock each depot keeps for up to eight items. Set a reserve to zero to clear it. Ledger transfers only draw from stock above these limits. Players can still take items directly, and hoppers can still unload the depot.
+
 ## Resource Workshop
 
 Craft a Resource Workshop with copper ingots, a piston, smooth stone and a crafting table. Open it and use the arrows to check a recipe's material, binder and required tier. Insert the two ingredients to start processing. A full output pauses work.

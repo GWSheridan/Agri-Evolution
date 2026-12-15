@@ -31,6 +31,7 @@ public final class FarmLedgerService {
         int layout, page, requests;
         boolean production;
         ResourceLocation productionItem;
+        BlockPos productionStation;
         UUID productionField;
         ResourceLocation surveyedItem;
         long nextProductionTick;
@@ -69,6 +70,7 @@ public final class FarmLedgerService {
             if (menu && input.contains("Production")) {
                 s.production = input.getBoolean("Production");
                 s.productionItem = itemId(input.getString("Focus"));
+                s.productionStation = input.contains("Station", Tag.TAG_LONG) ? BlockPos.of(input.getLong("Station")) : null;
             }
             if (request.action().equals("select") || request.action().equals("watch")) s.until = now + 60;
             else if (request.action().equals("stop")) s.until = 0;
@@ -102,7 +104,16 @@ public final class FarmLedgerService {
                     else if (request.action().equals("revoke")) { if (f.invited.remove(guest) != null) data.changed(f); }
                     else if (!data.invite(f, p.getUUID(), request.revision(), guest, input.getBoolean("Edit"))) message = "Cannot invite this player (eight invitations maximum).";
                 }
-                case "unlink" -> { int index = input.getInt("Index"); if (index >= 0 && index < f.machines.size()) { f.machines.remove(index); if(index<f.machineTypes.size())f.machineTypes.remove(index);f.machineStatus.clear(); data.changed(f); } }
+                case "unlink" -> {
+                    int index = input.getInt("Index");
+                    if (index >= 0 && index < f.machines.size()) {
+                        var machine = f.machines.remove(index);
+                        if (index < f.machineTypes.size()) f.machineTypes.remove(index);
+                        f.machineStatus.clear();
+                        data.changed(f);
+                        FarmLogistics.clearRoute(p.serverLevel(), f, machine);
+                    }
+                }
                 case "target" -> {
                     var item = itemId(input.getString("Item"));
                     int amount = input.getInt("Amount");
@@ -121,6 +132,7 @@ public final class FarmLedgerService {
                     s.nextSupplyTick = now + 5;
                     message = FarmSupplies.supply(p, f, BlockPos.of(input.getLong("Pos")), itemId(input.getString("Item")));
                 }
+                case "autoSupply", "reserve" -> message = FarmLogistics.configure(p, f, input, request.action().equals("reserve"));
                 case "contribute" -> message = FarmProjects.contribute(p, f, FarmProjects.find(input.getString("Project")));
                 case "claimBanner" -> message = FarmProjects.claim(p, f, FarmProjects.find(input.getString("Project")));
                 default -> message = "Unknown ledger action.";
@@ -145,7 +157,7 @@ public final class FarmLedgerService {
                         : selected.targets.keySet().stream().findFirst().orElse(null);
                 long now = p.serverLevel().getGameTime();
                 if (now >= s.nextProductionTick) {
-                    s.productionSnapshot = FarmProduction.survey(p, selected, focus);
+                    s.productionSnapshot = FarmProduction.survey(p, selected, focus, s.productionStation);
                     s.productionField = selected.id;
                     s.surveyedItem = focus;
                     s.nextProductionTick = now + 20;
@@ -207,6 +219,7 @@ public final class FarmLedgerService {
         if (f.machines.contains(machine)) { p.displayClientMessage(Component.literal("Machine already linked."), true); return; }
         if (f.machines.size() >= 8) { p.displayClientMessage(Component.literal("Eight machines are already linked."), true); return; }
         f.machines.add(machine);f.machineTypes.add(BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(coreEntity.getType()).toString());f.machineStatus.clear();data.changed(f);p.displayClientMessage(Component.literal("Machine linked to " + f.name + "."), true);
+        FarmLogistics.clearRoute(level, f, machine);
     }
     private static BlockPos machinePosition(ServerLevel level, BlockPos pos, BlockState state) {
         if (state.getBlock() instanceof WaterReservoirBlock) return WaterReservoirBlock.core(pos, state);

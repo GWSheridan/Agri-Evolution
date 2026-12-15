@@ -29,6 +29,7 @@ public final class ResourceWorkshopBlockEntity extends BaseContainerBlockEntity 
     private int progress;
     private int duration;
     private Status status = Status.WAITING;
+    FarmLogistics.Route autoSupply;
 
     public enum Status { WAITING, NO_RECIPE, TIER_REQUIRED, PROCESSING, OUTPUT_FULL }
 
@@ -69,6 +70,10 @@ public final class ResourceWorkshopBlockEntity extends BaseContainerBlockEntity 
 
     void process() {
         if (!(level instanceof ServerLevel server) || !WorkstationAccess.isCurrent(this)) return;
+        if (autoSupply != null && Math.floorMod(server.getGameTime(), 20) == Math.floorMod(worldPosition.hashCode(), 20)) {
+            FarmLogistics.supply(server, this, autoSupply);
+            if (!WorkstationAccess.isCurrent(this)) return;
+        }
         var material = items.get(MATERIAL);
         var binder = items.get(BINDER);
         if (material.isEmpty() || binder.isEmpty()) {
@@ -126,6 +131,7 @@ public final class ResourceWorkshopBlockEntity extends BaseContainerBlockEntity 
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         ContainerHelper.saveAllItems(tag, items, registries);
+        FarmLogistics.save(tag, autoSupply);
         if (activeId != null) {
             tag.putString("Recipe", activeId.toString());
             tag.putInt("Duration", duration);
@@ -138,6 +144,7 @@ public final class ResourceWorkshopBlockEntity extends BaseContainerBlockEntity 
         super.loadAdditional(tag, registries);
         items = NonNullList.withSize(SLOTS, ItemStack.EMPTY);
         ContainerHelper.loadAllItems(tag, items, registries);
+        autoSupply = FarmLogistics.load(tag, true);
         duration = Math.clamp(tag.getInt("Duration"), 0, ResourceWorkshopRecipe.MAX_TICKS);
         activeId = duration == 0 ? null : ResourceLocation.tryParse(tag.getString("Recipe"));
         if (activeId == null) duration = 0;

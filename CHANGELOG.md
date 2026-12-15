@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.0
+
+- Field owners can switch on automatic supply for individual Resource Workshops and Batch Cooking Stations.
+- Produce Depots can reserve a minimum stock of up to eight items for manual and automatic Ledger transfers.
+- Ingredient requests now show when a job is short on depot stock, blocked by a reserve or waiting for output space.
+
 ## 1.8.0
 
 - Added the 54-slot Produce Depot with hopper access and Farm Ledger stock tracking.
