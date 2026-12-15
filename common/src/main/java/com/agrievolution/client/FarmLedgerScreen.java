@@ -7,6 +7,7 @@ import java.util.*;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.*;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.*;
 import net.minecraft.network.chat.Component;
@@ -33,6 +34,8 @@ public final class FarmLedgerScreen extends AbstractContainerScreen<FarmLedgerMe
     private EditBox nameBox, searchBox, playerBox;
     private String targetItem = "", targetAmount = "16";
     private String reserveItem = "", reserveAmount = "";
+    private BlockPos settingsStation, outputDepot;
+    private boolean limitStock;
     private ResourceLocation focusedTarget;
     private enum ProductionPage { TARGETS, REQUESTS, PROJECTS, RESERVES }
     private ProductionPage productionPage = ProductionPage.TARGETS;
@@ -183,6 +186,7 @@ public final class FarmLedgerScreen extends AbstractContainerScreen<FarmLedgerMe
     private void showProduction(ProductionPage page) {
         productionPage = page;
         requestPage = 0;
+        settingsStation = null;
         if (field()!=null) send("watch", layoutTag());
         rebuild();
     }
@@ -243,6 +247,18 @@ public final class FarmLedgerScreen extends AbstractContainerScreen<FarmLedgerMe
 
     private void productionRequests(CompoundTag snapshot) {
         var stations = snapshot.getList("Stations", Tag.TAG_COMPOUND);
+        if (settingsStation != null) {
+            for (var entry : stations) {
+                var selected = (CompoundTag) entry;
+                if (selected.getLong("Pos") == settingsStation.asLong() && selected.getBoolean("HasRoute")) {
+                    productionSettings(snapshot, selected);
+                    return;
+                }
+            }
+            label("This machine is unavailable.", x+10, body+25);
+            button("Back", x+8, body+bodyH-20, 48, () -> { settingsStation=null; rebuild(); }, true);
+            return;
+        }
         if (stations.isEmpty()) {
             label(!FarmLedgerClient.latest.getBoolean("Nearby") ? "Move within 64 blocks of the field to check requests."
                     : "Link a nearby Resource Workshop or Batch Cooking Station.", x+10, body+25);
@@ -262,6 +278,12 @@ public final class FarmLedgerScreen extends AbstractContainerScreen<FarmLedgerMe
         else label(workshop ? "Select a Workshop product in Targets." : "Queue a dish or select it in Targets.", x+10, body+36);
         var why = station.getString("SupplyStatus");
         var autoTarget = station.getString("AutoTarget");
+        if (station.getBoolean("Auto")) {
+            String stock = station.getString("StockStatus");
+            String depot = station.getString("DepotStatus");
+            if (!stock.isEmpty()) why = stock;
+            else if (!depot.isEmpty()) why = depot;
+        }
         if (why.isEmpty() && workshop && station.getInt("RequiredTier") > station.getInt("Tier")) {
             why = "Requires Workshop Mk " + station.getInt("RequiredTier");
         } else if (why.isEmpty() && !workshop && !station.getBoolean("Queued")) {
@@ -315,6 +337,42 @@ public final class FarmLedgerScreen extends AbstractContainerScreen<FarmLedgerMe
             input.putLong("Pos", station.getLong("Pos"));
             send("autoSupply", input);
         }, owner() && !otherField && (automatic || !workshop || !result.isEmpty()));
+        button("Setup", x+206, row, 42, () -> {
+            settingsStation=BlockPos.of(station.getLong("Pos"));
+            outputDepot=station.contains("OutputDepot", Tag.TAG_LONG) ? BlockPos.of(station.getLong("OutputDepot")) : null;
+            limitStock=station.getBoolean("StockLimit");
+            rebuild();
+        }, station.getBoolean("HasRoute"));
+    }
+
+    private void productionSettings(CompoundTag snapshot, CompoundTag station) {
+        String title = station.getString("Machine").equals("workshop") ? "Resource Workshop" : "Batch Cooking Station";
+        label(title + " • " + settingsStation.toShortString(), x+10, body+25);
+        if (station.contains("StockGoal", Tag.TAG_INT)) {
+            label(station.getInt("StockCount") + "/" + station.getInt("StockGoal") + " " + seedName(station.getString("StockItem")) + " in stock", x+10, body+38);
+        }
+        button(limitStock ? "Stop at stock target" : "Run without stock limit", x+8, body+51, 139,
+                () -> { limitStock=!limitStock; rebuild(); }, owner());
+        var depots = snapshot.getList("DepotList", Tag.TAG_COMPOUND).stream()
+                .map(entry -> BlockPos.of(((CompoundTag) entry).getLong("Pos"))).toList();
+        String delivery = outputDepot == null ? "Output stays in machine" : "Deliver to depot " + outputDepot.toShortString();
+        button(delivery, x+8, body+72, w-16, () -> {
+            int index = outputDepot == null ? -1 : depots.indexOf(outputDepot);
+            outputDepot = index+1 < depots.size() ? depots.get(index+1) : null;
+            rebuild();
+        }, owner() && (!depots.isEmpty() || outputDepot != null));
+        String issue = station.getString("DepotStatus");
+        if (issue.isEmpty()) issue=station.getString("StockStatus");
+        if (!issue.isEmpty() && bodyH >= 126) label(issue, x+10, body+93);
+        int row = body+bodyH-20;
+        button("Back", x+8, row, 48, () -> { settingsStation=null; rebuild(); }, true);
+        button("Save", x+w-57, row, 49, () -> {
+            var input = layoutTag();
+            input.putLong("Pos", settingsStation.asLong());
+            input.putBoolean("Limit", limitStock);
+            if (outputDepot != null) input.putLong("Depot", outputDepot.asLong());
+            send("route", input);
+        }, owner());
     }
 
     private void productionReserves(CompoundTag snapshot) {
@@ -416,6 +474,7 @@ public final class FarmLedgerScreen extends AbstractContainerScreen<FarmLedgerMe
         if (selectionChanged) {
             focusedTarget=null; targetItem=""; targetAmount="16"; targetPage=0; stationIndex=0; requestPage=0; projectIndex=0;
             depotIndex=0; reservePage=0; reserveItem=""; reserveAmount="";
+            settingsStation=null;
         }
         if(field()==null||field().id.equals(pendingField))pendingField=null;
         var f=field();if(f!=null){if(tab!=0||!hasFocusedEditBox())fieldName=f.name;if(!dirty)loadDraft();else if(f.id.equals(draftId)&&f.revision!=draftRevision){
@@ -430,7 +489,8 @@ public final class FarmLedgerScreen extends AbstractContainerScreen<FarmLedgerMe
         t.putBoolean("Production",tab==PRODUCTION && productionPage!=ProductionPage.PROJECTS);
         if (focusedTarget!=null) t.putString("Focus",focusedTarget.toString());
         var stations = FarmLedgerClient.latest.getCompound("Production").getList("Stations", Tag.TAG_COMPOUND);
-        if (productionPage==ProductionPage.REQUESTS && stationIndex<stations.size()) t.putLong("Station", stations.getCompound(stationIndex).getLong("Pos"));
+        if (settingsStation!=null) t.putLong("Station", settingsStation.asLong());
+        else if (productionPage==ProductionPage.REQUESTS && stationIndex<stations.size()) t.putLong("Station", stations.getCompound(stationIndex).getLong("Pos"));
         return t;
     }
     private void send(String action,CompoundTag t){var f=field();sendTo(action,f==null?FarmLedgerData.NONE:f.id,f==null?0:f.revision,t);}

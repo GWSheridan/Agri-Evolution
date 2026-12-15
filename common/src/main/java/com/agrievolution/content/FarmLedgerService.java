@@ -132,7 +132,7 @@ public final class FarmLedgerService {
                     s.nextSupplyTick = now + 5;
                     message = FarmSupplies.supply(p, f, BlockPos.of(input.getLong("Pos")), itemId(input.getString("Item")));
                 }
-                case "autoSupply", "reserve" -> message = FarmLogistics.configure(p, f, input, request.action().equals("reserve"));
+                case "autoSupply", "reserve", "route" -> message = FarmLogistics.configure(p, f, input, request.action());
                 case "contribute" -> message = FarmProjects.contribute(p, f, FarmProjects.find(input.getString("Project")));
                 case "claimBanner" -> message = FarmProjects.claim(p, f, FarmProjects.find(input.getString("Project")));
                 default -> message = "Unknown ledger action.";

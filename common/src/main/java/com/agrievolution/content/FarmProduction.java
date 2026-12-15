@@ -23,6 +23,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 final class FarmProduction {
     private static final int OPTION_LIMIT = 8;
     private record Choices(List<String> items, boolean more) {}
+    record StockSlots(Container container, int start, int end) {}
 
     static CompoundTag survey(ServerPlayer player, FarmLedgerData.Field field, ResourceLocation focusedItem) {
         return survey(player, field, focusedItem, null);
@@ -45,20 +46,14 @@ final class FarmProduction {
             known++;
             var station = new CompoundTag();
             station.putLong("Pos", entity.getBlockPos().asLong());
+            count(inventory, stockSlots(entity));
             if (entity instanceof ResourceWorkshopBlockEntity workshop) {
-                count(inventory, workshop, ResourceWorkshopBlockEntity.OUTPUT, ResourceWorkshopBlockEntity.SLOTS);
                 workshopRequests(workshop, workshopRecipes, station);
                 stations.add(station);
             } else if (entity instanceof BatchCookingBlockEntity kitchen) {
-                count(inventory, kitchen, BatchCookingBlockEntity.FOOD, BatchCookingBlockEntity.RETURNS);
                 kitchenRequests(level, kitchen, focusedItem, station);
                 stations.add(station);
-            } else if (entity instanceof VerticalGreenhouseBlockEntity greenhouse) {
-                count(inventory, greenhouse, VerticalGreenhouseBlockEntity.HARVEST, VerticalGreenhouseBlockEntity.OFFSPRING);
-            } else if (entity instanceof BotanicalGreenhouseBlockEntity greenhouse) {
-                count(inventory, greenhouse, 0, BotanicalGreenhouseBlockEntity.STORAGE_SIZE);
             } else if (entity instanceof ProduceDepotBlockEntity depot) {
-                count(inventory, depot, 0, ProduceDepotBlockEntity.SIZE);
                 station.put("Reserves", depot.saveReserves());
                 depots.add(station);
             }
@@ -73,9 +68,31 @@ final class FarmProduction {
             var route = FarmLogistics.route(block);
             if (block != null && FarmLogistics.active(level, block, route)) {
                 boolean ownRoute = route.field().equals(field.id);
-                station.putBoolean("Auto", ownRoute);
-                station.putBoolean("AutoElsewhere", !ownRoute);
-                if (ownRoute && route.product() != null) station.putString("AutoTarget", route.product().toString());
+                station.putBoolean("Auto", ownRoute && route.enabled());
+                station.putBoolean("AutoElsewhere", !ownRoute && route.enabled());
+                if (ownRoute) {
+                    station.putBoolean("HasRoute", true);
+                    station.putBoolean("StockLimit", route.stockLimit());
+                    if (route.enabled() && route.product() != null) station.putString("AutoTarget", route.product().toString());
+                    var product = block instanceof BatchCookingBlockEntity kitchen ? FarmLogistics.queuedDish(kitchen) : route.product();
+                    if (route.stockLimit() && product != null) {
+                        int amount = known == linked ? inventory.getOrDefault(product.toString(), 0) : -1;
+                        Integer target = field.targets.get(product);
+                        var status = FarmLogistics.stockCheck(target, amount);
+                        station.putString("StockStatus", status.message);
+                        if (amount >= 0 && target != null) {
+                            station.putInt("StockCount", amount);
+                            station.putInt("StockGoal", target);
+                            station.putString("StockItem", product.toString());
+                        }
+                    }
+                    if (route.outputDepot() != null) {
+                        station.putLong("OutputDepot", route.outputDepot().asLong());
+                        var outlet = linkedMachine(player, field, field.machines.indexOf(route.outputDepot()));
+                        if (!(outlet instanceof ProduceDepotBlockEntity depot)) station.putString("DepotStatus", "Output depot unavailable.");
+                        else if (FarmSupplies.outputBlocked(stockSlots(block), depot)) station.putString("DepotStatus", "Output is waiting for depot space.");
+                    }
+                }
             }
             if (inspected == null || pos.equals(focusStation)) inspected = station;
             for (var tag : station.getList("Needs", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
@@ -144,9 +161,36 @@ final class FarmProduction {
                         + missing(entry.value().binder(), entry.value().binderCount(), binder.copy()))).orElse(null);
     }
 
-    private static void count(Map<String, Integer> stock, Container container, int start, int end) {
-        for (int i = start; i < end; i++) {
-            var stack = container.getItem(i);
+    static StockSlots stockSlots(BlockEntity entity) {
+        return switch (entity) {
+            case ResourceWorkshopBlockEntity workshop -> new StockSlots(workshop, ResourceWorkshopBlockEntity.OUTPUT, ResourceWorkshopBlockEntity.SLOTS);
+            case BatchCookingBlockEntity kitchen -> new StockSlots(kitchen, BatchCookingBlockEntity.FOOD, BatchCookingBlockEntity.RETURNS);
+            case VerticalGreenhouseBlockEntity greenhouse -> new StockSlots(greenhouse, VerticalGreenhouseBlockEntity.HARVEST, VerticalGreenhouseBlockEntity.OFFSPRING);
+            case BotanicalGreenhouseBlockEntity greenhouse -> new StockSlots(greenhouse, 0, BotanicalGreenhouseBlockEntity.STORAGE_SIZE);
+            case ProduceDepotBlockEntity depot -> new StockSlots(depot, 0, ProduceDepotBlockEntity.SIZE);
+            case null, default -> throw new IllegalArgumentException("Block entity has no farm stock slots");
+        };
+    }
+
+    static int stock(ServerPlayer owner, FarmLedgerData.Field field, ResourceLocation product) {
+        int count = 0;
+        var item = BuiltInRegistries.ITEM.get(product);
+        for (int i = 0; i < field.machines.size(); i++) {
+            if (i >= field.machineTypes.size() || !produces(field.machineTypes.get(i))) continue;
+            var entity = linkedMachine(owner, field, i);
+            if (entity == null) return -1;
+            var slots = stockSlots(entity);
+            for (int slot = slots.start(); slot < slots.end(); slot++) {
+                var stack = slots.container().getItem(slot);
+                if (stack.is(item) && !stack.isEmpty()) count += stack.getCount();
+            }
+        }
+        return count;
+    }
+
+    private static void count(Map<String, Integer> stock, StockSlots slots) {
+        for (int i = slots.start(); i < slots.end(); i++) {
+            var stack = slots.container().getItem(i);
             if (!stack.isEmpty()) stock.merge(id(stack), stack.getCount(), Integer::sum);
         }
     }

@@ -31,7 +31,56 @@ final class FarmSupplies {
 
     static void automatic(ServerPlayer owner, FarmLedgerData.Field field, BlockEntity station, ResourceLocation product,
                           FarmLogistics.Route route) {
+        if (!route.enabled()) return;
         attempt(owner, field, station.getBlockPos(), product, station, route, true);
+    }
+
+    static void deliver(BaseContainerBlockEntity station, ProduceDepotBlockEntity depot, BooleanSupplier allowed) {
+        var output = FarmProduction.stockSlots(station);
+        var sourceItems = station instanceof ResourceWorkshopBlockEntity workshop ? workshop.getItems()
+                : ((BatchCookingBlockEntity) station).getItems();
+        if (sourceItems.subList(output.start(), output.end()).stream().allMatch(ItemStack::isEmpty)) return;
+        var source = new TransferInventory(station, sourceItems);
+        var target = new TransferInventory(depot, depot.getItems());
+        boolean moved = false;
+        for (int slot = output.start(); slot < output.end(); slot++) {
+            var stack = source.next.get(slot);
+            if (stack.isEmpty()) continue;
+            int remaining = stack.getCount();
+            for (boolean empty : new boolean[] {false, true}) {
+                for (int i = 0; i < target.next.size() && remaining > 0; i++) {
+                    var there = target.next.get(i);
+                    if (there.isEmpty() != empty || !empty && !ItemStack.isSameItemSameComponents(there, stack)) continue;
+                    int amount = Math.min(remaining, outputCapacity(depot, there, stack));
+                    if (amount > 0) {
+                        target.next.set(i, stack.copyWithCount(there.getCount()+amount));
+                        remaining -= amount;
+                    }
+                }
+            }
+            if (remaining == stack.getCount()) continue;
+            source.next.set(slot, stack.copyWithCount(remaining));
+            moved = true;
+        }
+        if (!moved || !allowed.getAsBoolean() || !source.current() || !target.current()) return;
+        source.install();
+        target.install();
+        source.changed();
+        target.changed();
+    }
+
+    static boolean outputBlocked(FarmProduction.StockSlots output, ProduceDepotBlockEntity depot) {
+        for (int i = output.start(); i < output.end(); i++) {
+            var stack = output.container().getItem(i);
+            if (stack.isEmpty()) continue;
+            if (depot.getItems().stream().noneMatch(there -> (there.isEmpty() || ItemStack.isSameItemSameComponents(there, stack))
+                    && outputCapacity(depot, there, stack) > 0)) return true;
+        }
+        return false;
+    }
+
+    private static int outputCapacity(ProduceDepotBlockEntity depot, ItemStack there, ItemStack stack) {
+        return Math.max(0, Math.min(depot.getMaxStackSize(), stack.getMaxStackSize()) - there.getCount());
     }
 
     private static String attempt(ServerPlayer player, FarmLedgerData.Field field, BlockPos destination, ResourceLocation product,

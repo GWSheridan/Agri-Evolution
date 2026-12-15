@@ -78,6 +78,8 @@ Field owners can turn on **Auto** for each Workshop or Batch Cooking Station in 
 
 Use **Production → Reserves** to set the stock each depot keeps for up to eight items. Set a reserve to zero to clear it. Ledger transfers only draw from stock above these limits. Players can still take items directly, and hoppers can still unload the depot.
 
+Open **Setup** next to a machine's automatic supply button to stop at a saved stock target or deliver finished goods to a linked depot. A Workshop uses its selected product and a kitchen uses the first queued meal. A job can finish the last batch that takes stock above the target. If a linked stock count is incomplete, the machine waits for a complete count. If the output depot is full, finished goods stay in the machine until there is space.
+
 ## Resource Workshop
 
 Craft a Resource Workshop with copper ingots, a piston, smooth stone and a crafting table. Open it and use the arrows to check a recipe's material, binder and required tier. Insert the two ingredients to start processing. A full output pauses work.

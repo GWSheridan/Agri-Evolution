@@ -97,7 +97,9 @@ public final class BatchCookingBlockEntity extends BaseContainerBlockEntity impl
 
     void serverTick() {
         if (level instanceof ServerLevel server && server.getGameTime() % 20 == 0) {
-            if (autoSupply != null) FarmLogistics.supply(server, this, autoSupply);
+            var job = order(0);
+            var stock = FarmLogistics.maintain(server, this, autoSupply, FarmLogistics.queuedDish(this));
+            if (stock != FarmLogistics.StockCheck.READY || order(0) != job) return;
             cookOne(server);
         }
     }

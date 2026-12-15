@@ -92,9 +92,9 @@ public final class ConnectedFarmsGameTests {
             config.putLong("Pos", workshopPos.asLong());
             config.putString("Item", COUPLING.toString());
             config.putBoolean("Enabled", true);
-            FarmLogistics.configure(guest, field, config, false);
+            FarmLogistics.configure(guest, field, config, "autoSupply");
             test.assertTrue(workshop.autoSupply == null, "An invited editor cannot enable automatic supply");
-            FarmLogistics.configure(player, field, config, false);
+            FarmLogistics.configure(player, field, config, "autoSupply");
             var route = workshop.autoSupply;
             test.assertTrue(route != null, "The field owner selected a valid Workshop target");
             var restored = new ResourceWorkshopBlockEntity(workshopPos, workshop.getBlockState());

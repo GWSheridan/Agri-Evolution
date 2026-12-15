@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.0
+
+- Automatic Workshops and Batch Cooking Stations can pause at a Farm Ledger stock target and resume when stock falls.
+- Linked machines can send finished goods to a selected Produce Depot. The Ledger shows when stock counts are incomplete or the output depot needs space.
+
 ## 1.9.0
 
 - Field owners can switch on automatic supply for individual Resource Workshops and Batch Cooking Stations.

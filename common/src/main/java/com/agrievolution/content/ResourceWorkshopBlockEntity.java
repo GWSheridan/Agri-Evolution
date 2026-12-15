@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -70,8 +71,12 @@ public final class ResourceWorkshopBlockEntity extends BaseContainerBlockEntity 
 
     void process() {
         if (!(level instanceof ServerLevel server) || !WorkstationAccess.isCurrent(this)) return;
-        if (autoSupply != null && Math.floorMod(server.getGameTime(), 20) == Math.floorMod(worldPosition.hashCode(), 20)) {
-            FarmLogistics.supply(server, this, autoSupply);
+        var route = autoSupply;
+        boolean checkTick = route != null && route.enabled()
+                && Math.floorMod(server.getGameTime(), 20) == Math.floorMod(worldPosition.hashCode(), 20);
+        var stock = FarmLogistics.StockCheck.READY;
+        if (checkTick) {
+            stock = FarmLogistics.maintain(server, this, route, route.product());
             if (!WorkstationAccess.isCurrent(this)) return;
         }
         var material = items.get(MATERIAL);
@@ -101,6 +106,13 @@ public final class ResourceWorkshopBlockEntity extends BaseContainerBlockEntity 
         var output = items.get(OUTPUT);
         if (!recipe.fitsOutput(output)) {
             status = Status.OUTPUT_FULL;
+            return;
+        }
+        // Check again at completion so two Workshops cannot finish against the same stale stock count.
+        if ((progress == 0 || progress >= duration-1) && route != null && route.enabled() && route.stockLimit()
+                && route.product().equals(BuiltInRegistries.ITEM.getKey(recipe.result().getItem()))
+                && FarmLogistics.active(server, this, route) && (stock != FarmLogistics.StockCheck.READY || !checkTick || route != autoSupply)) {
+            status = Status.WAITING;
             return;
         }
         status = Status.PROCESSING;
